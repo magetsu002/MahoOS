@@ -60,3 +60,12 @@ hl.window_rule({
     rounding = 20,
 })
 
+
+
+-- Files draws its own material contour.
+hl.window_rule({
+    name = "maho-files-material",
+    match = { class = "^io[.]maho[.]Files$" },
+    border_size = 0,
+    rounding = 24,
+})

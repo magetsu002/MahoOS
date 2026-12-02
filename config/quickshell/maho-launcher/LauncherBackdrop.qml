@@ -22,7 +22,8 @@ PanelWindow {
     visible: active
     mask: Region { item: root.active ? dimPlane : null }
 
-    WlrLayershell.layer: WlrLayer.Overlay
+    // The dismissal plane must never cover the interactive overlay.
+    WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "maho-launcher-catcher"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 

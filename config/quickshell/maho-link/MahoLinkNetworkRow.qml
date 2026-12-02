@@ -15,7 +15,7 @@ Item {
     signal forgetRequested()
 
     width: parent ? parent.width : 420
-    height: 58
+    height: 48
 
     Rectangle {
         id: rowHoverPlane
@@ -31,44 +31,19 @@ Item {
         }
     }
 
-    Rectangle {
+    MahoWifiGlyph {
         id: networkIcon
         anchors.left: parent.left
         anchors.leftMargin: 14
         anchors.verticalCenter: parent.verticalCenter
-        width: 32
-        height: 32
-        radius: 12
-        antialiasing: true
-        color: chrome.theme.alpha(
-            chrome.mix(chrome.theme.surfaceHigh, chrome.theme.background, 0.44),
-            0.40
-        )
-        border.width: 1
-        border.color: chrome.theme.alpha(chrome.theme.foreground, 0.040)
-
-        Rectangle {
-            anchors.fill: parent
-            radius: parent.radius
-            antialiasing: true
-            gradient: Gradient {
-                GradientStop { position: 0; color: chrome.theme.alpha(chrome.theme.foreground, 0.030) }
-                GradientStop { position: 0.62; color: "transparent" }
-                GradientStop { position: 1; color: chrome.theme.alpha(chrome.theme.background, 0.026) }
-            }
-        }
-
-        MahoWifiGlyph {
-            anchors.centerIn: parent
-            width: 18
-            height: 18
-            glyphColor: chrome.theme.alpha(chrome.textSecondary, 0.78)
-        }
+        width: 20
+        height: 20
+        glyphColor: chrome.textSecondary
     }
 
     Column {
         anchors.left: parent.left
-        anchors.leftMargin: 58
+        anchors.leftMargin: 46
         anchors.right: status.left
         anchors.rightMargin: 12
         anchors.verticalCenter: parent.verticalCenter
@@ -90,11 +65,11 @@ Item {
                 || (Boolean(root.network.saved) && root.network.available === false)
             width: parent.width
             text: Boolean(root.network.active)
-                ? "Current · Saved"
+                ? "Current, saved"
                 : Boolean(root.network.enterprise)
-                    ? (root.network.available === false ? "Enterprise · Saved" : "Enterprise authentication")
+                    ? (root.network.available === false ? "Enterprise, saved" : "Enterprise authentication")
                     : "Saved network"
-            color: chrome.theme.alpha(chrome.textSecondary, 0.62)
+            color: chrome.textSecondary
             elide: Text.ElideRight
             font.family: "Inter"
             font.pixelSize: 9
@@ -108,17 +83,13 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         spacing: 9
 
-        Text {
+        MahoSystemGlyph {
             anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: -1
             visible: Boolean(root.network.secured)
-            text: ""
-            color: chrome.theme.alpha(chrome.textSecondary, 0.68)
-            font.family: "JetBrainsMono Nerd Font"
-            font.pixelSize: 11
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            renderType: Text.NativeRendering
+            glyphColor: chrome.theme.alpha(chrome.textSecondary, 0.68)
+            symbol: "lock"
+            width: 15
+            height: 15
         }
 
         MahoLinkSignal {
@@ -128,17 +99,12 @@ Item {
             strength: Number(root.network.signal || 0)
         }
 
-        Text {
+        MahoSystemGlyph {
             anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: -1
-            text: "›"
-            color: chrome.theme.alpha(chrome.textSecondary, 0.60)
-            font.family: "Inter"
-            font.pixelSize: 20
-            font.weight: Font.Light
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            renderType: Text.NativeRendering
+            glyphColor: chrome.theme.alpha(chrome.textSecondary, 0.60)
+            symbol: "next"
+            width: 13
+            height: 13
         }
     }
 

@@ -23,10 +23,16 @@ PanelWindow {
     WlrLayershell.namespace: "maho-launcher"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-    mask: Region { item: root.shown ? motionLayer : null }
+    mask: Region { item: root.shown ? pocketHit : null }
 
     readonly property int surfaceWidth: 760
     readonly property int surfaceHeight: 790
+    readonly property real pocketWing: 44
+    property real revealProgress: shown ? 1 : 0
+    readonly property real contentReveal: Math.max(0, Math.min(1, (revealProgress - 0.48) / 0.46))
+    Behavior on revealProgress {
+        NumberAnimation { duration: root.shown ? 245 : 145; easing.type: root.shown ? Easing.OutQuad : Easing.InQuad }
+    }
 
     LauncherTheme { id: theme }
     LauncherBackend {
@@ -68,71 +74,8 @@ PanelWindow {
     readonly property real surfaceMargin: 20
     readonly property real pointerMovementThreshold: 4
 
-    function centeredSurfaceX() {
-        return Math.round((root.width - motionLayer.width) / 2)
-    }
-
-    function centeredSurfaceY() {
-        return Math.round((root.height - motionLayer.height) / 2)
-    }
-
-    function centerSurface() {
-        userPositioned = false
-        motionLayer.x = centeredSurfaceX()
-        motionLayer.y = centeredSurfaceY()
-    }
-
-    function clampSurface() {
-        motionLayer.x = Math.max(surfaceMargin,
-            Math.min(root.width - motionLayer.width - surfaceMargin, motionLayer.x))
-        motionLayer.y = Math.max(surfaceMargin,
-            Math.min(root.height - motionLayer.height - surfaceMargin, motionLayer.y))
-    }
-
-    function applySavedPosition() {
-        if (!launcherPlacement.valid) {
-            root.centerSurface()
-            return
-        }
-
-        const spanX = Math.max(0, root.width - motionLayer.width - surfaceMargin * 2)
-        const spanY = Math.max(0, root.height - motionLayer.height - surfaceMargin * 2)
-        const nx = Math.max(0, Math.min(1, Number(launcherPlacement.normalizedX)))
-        const ny = Math.max(0, Math.min(1, Number(launcherPlacement.normalizedY)))
-
-        root.userPositioned = true
-        motionLayer.x = surfaceMargin + spanX * nx
-        motionLayer.y = surfaceMargin + spanY * ny
-        root.clampSurface()
-    }
-
-    function persistSurfacePosition() {
-        root.clampSurface()
-        const spanX = Math.max(0, root.width - motionLayer.width - surfaceMargin * 2)
-        const spanY = Math.max(0, root.height - motionLayer.height - surfaceMargin * 2)
-
-        launcherPlacement.valid = true
-        launcherPlacement.normalizedX = spanX > 0
-            ? Math.max(0, Math.min(1, (motionLayer.x - surfaceMargin) / spanX))
-            : 0.5
-        launcherPlacement.normalizedY = spanY > 0
-            ? Math.max(0, Math.min(1, (motionLayer.y - surfaceMargin) / spanY))
-            : 0.5
-        root.userPositioned = true
-    }
-
-    onWidthChanged: Qt.callLater(function() {
-        if (launcherPlacement.valid)
-            root.applySavedPosition()
-        else
-            root.centerSurface()
-    })
-    onHeightChanged: Qt.callLater(function() {
-        if (launcherPlacement.valid)
-            root.applySavedPosition()
-        else
-            root.centerSurface()
-    })
+    // Edge pocket is centered on the physical top edge; saved floating placement is untouched.
+    function applySavedPosition() {}
 
     readonly property real resultMaxY: Math.max(0, resultList.contentHeight - resultList.height)
     readonly property bool resultsScrollable: resultMaxY > 6
@@ -293,7 +236,7 @@ PanelWindow {
 
     Timer {
         id: closeTimer
-        interval: 85
+        interval: 160
         onTriggered: Qt.quit()
     }
 
@@ -321,114 +264,42 @@ PanelWindow {
 
     Item {
         id: motionLayer
-        width: Math.min(root.surfaceWidth, root.width - 40)
-        height: Math.min(root.surfaceHeight, root.height - 40)
-        x: 0
+        width: Math.max(1, Math.min(root.surfaceWidth, root.width - 2 * root.pocketWing - 4))
+        height: Math.max(1, Math.min(root.surfaceHeight, root.height - 20))
+        x: Math.round((root.width - width) / 2)
         y: 0
-        opacity: root.shown ? 1 : 0
 
-        onWidthChanged: Qt.callLater(function() {
-            if (launcherPlacement.valid)
-                root.applySavedPosition()
-            else
-                root.centerSurface()
-        })
-        onHeightChanged: Qt.callLater(function() {
-            if (launcherPlacement.valid)
-                root.applySavedPosition()
-            else
-                root.centerSurface()
-        })
+        Item {
+            id: pocketHit
+            width: motionLayer.width
+            height: Math.max(1, motionLayer.height * root.revealProgress)
+        }
 
         HoverHandler {
             id: pointerTracker
             onPointChanged: root.observePointer(point.position.x, point.position.y)
         }
-        // Opening gets a tiny lift/scale. Closing never reverses the geometry;
-        // it simply fades away, which reads much faster and avoids ghost motion.
-        scale: root.shown ? 1 : (root.closing ? 1 : 0.992)
 
-        transform: Translate {
-            y: root.shown ? 0 : (root.closing ? 0 : -4)
-            Behavior on y {
-                NumberAnimation {
-                    duration: root.closing ? 0 : 145
-                    easing.type: Easing.OutCubic
-                }
-            }
+        MahoTopPocketMaterial {
+            x: -root.pocketWing
+            width: motionLayer.width + 2 * root.pocketWing
+            height: motionLayer.height
+            wing: root.pocketWing
+            progress: root.revealProgress
+            baseColor: theme.shellFill
+            rimColor: theme.shellRim
+            warmColor: theme.secondary
+            coolColor: theme.tertiary
+            accentColor: theme.accent
         }
 
-        Behavior on opacity {
-            NumberAnimation {
-                duration: root.shown ? 145 : 68
-                easing.type: Easing.OutCubic
-            }
-        }
-        Behavior on scale {
-            NumberAnimation {
-                duration: root.closing ? 0 : 145
-                easing.type: Easing.OutCubic
-            }
-        }
-
-        Rectangle {
-            anchors.fill: materialPanel
-            anchors.margins: -4
-            radius: 31
-            antialiasing: true
-            color: theme.outerGlow
-            opacity: root.shown ? 1 : 0
-            Behavior on opacity {
-                NumberAnimation { duration: root.shown ? 145 : 65; easing.type: Easing.OutCubic }
-            }
-        }
-
-        Rectangle {
+        Item {
             id: materialPanel
             anchors.fill: parent
-            radius: 27
-            antialiasing: true
-            color: theme.shellFill
-            border.width: 1
-            border.color: theme.shellRim
             clip: true
-
-            Rectangle {
-                anchors.fill: parent
-                radius: parent.radius
-                antialiasing: true
-                color: "transparent"
-                gradient: Gradient {
-                    GradientStop { position: 0.00; color: theme.shellTopSpecular }
-                    GradientStop { position: 0.20; color: theme.shellAccentWash }
-                    GradientStop { position: 0.74; color: "transparent" }
-                    GradientStop { position: 1.00; color: theme.shellBottomShade }
-                }
-            }
-
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.leftMargin: 28
-                anchors.rightMargin: 28
-                anchors.top: parent.top
-                anchors.topMargin: 1
-                height: 1
-                radius: 1
-                antialiasing: true
-                color: theme.shellInnerLine
-            }
-
-            Rectangle {
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                anchors.left: parent.left
-                width: 1
-                radius: 1
-                anchors.topMargin: 34
-                anchors.bottomMargin: 34
-                color: theme.shellSideLine
-            }
+            opacity: root.contentReveal
+            enabled: root.shown
+            transform: Translate { y: -motionLayer.height * (1-root.revealProgress) }
 
             MouseArea {
                 anchors.fill: parent
@@ -454,30 +325,6 @@ PanelWindow {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 40
 
-                    MouseArea {
-                        id: launcherDragArea
-                        z: 4
-                        anchors.fill: parent
-                        anchors.leftMargin: 54
-                        anchors.rightMargin: 54
-                        enabled: root.shown && !root.closing
-                        hoverEnabled: true
-                        preventStealing: true
-                        cursorShape: Qt.SizeAllCursor
-                        drag.target: motionLayer
-                        drag.axis: Drag.XAndYAxis
-                        drag.threshold: 2
-                        drag.minimumX: root.surfaceMargin
-                        drag.maximumX: Math.max(root.surfaceMargin,
-                            root.width - motionLayer.width - root.surfaceMargin)
-                        drag.minimumY: root.surfaceMargin
-                        drag.maximumY: Math.max(root.surfaceMargin,
-                            root.height - motionLayer.height - root.surfaceMargin)
-                        onPressed: root.userPositioned = true
-                        onReleased: root.persistSurfacePosition()
-                        onCanceled: root.persistSurfacePosition()
-                    }
-
                     LauncherIconButton {
                         z: 5
                         anchors.left: parent.left
@@ -490,7 +337,7 @@ PanelWindow {
 
                     Text {
                         anchors.centerIn: parent
-                        text: "Maho Launcher"
+                        text: "Launcher"
                         color: theme.textPrimary
                         font.family: "Inter, Noto Sans, sans-serif"
                         font.pixelSize: 14
@@ -516,66 +363,39 @@ PanelWindow {
                 Rectangle {
                     id: searchField
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 50
+                    Layout.preferredHeight: 54
                     radius: 17
                     antialiasing: true
                     color: searchInput.activeFocus ? theme.searchFocusedFill : theme.searchFill
-                    border.width: 1
-                    border.color: searchInput.activeFocus ? theme.searchFocusRim : theme.searchRim
+                    border.width: 0
+                    border.color: "transparent"
 
                     Behavior on color { ColorAnimation { duration: 185; easing.type: Easing.OutCubic } }
                     Behavior on border.color { ColorAnimation { duration: 185; easing.type: Easing.OutCubic } }
 
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.leftMargin: 18
-                        anchors.rightMargin: 18
-                        height: 1
-                        radius: 1
-                        antialiasing: true
-                        color: searchInput.activeFocus ? theme.searchSpecularFocus : theme.searchSpecular
-                        Behavior on color { ColorAnimation { duration: 180 } }
-                    }
-
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 15
-                        anchors.rightMargin: 15
-                        spacing: 12
+                        anchors.leftMargin: 17
+                        anchors.rightMargin: 17
+                        spacing: 13
 
-                        Item {
-                            Layout.preferredWidth: 20
-                            Layout.preferredHeight: 20
+                        Canvas {
+                            id: searchSymbol
+                            Layout.preferredWidth: 22
+                            Layout.preferredHeight: 22
                             Layout.alignment: Qt.AlignVCenter
-                            opacity: searchInput.activeFocus ? 0.96 : 0.68
-                            scale: searchInput.activeFocus ? 1.03 : 1
-
-                            Rectangle {
-                                x: 1
-                                y: 1
-                                width: 13
-                                height: 13
-                                radius: 7
-                                antialiasing: true
-                                color: "transparent"
-                                border.width: 2
-                                border.color: theme.searchGlyph
+                            property color ink: theme.searchGlyph
+                            onInkChanged: requestPaint()
+                            onPaint: {
+                                const c = getContext("2d")
+                                c.reset()
+                                c.clearRect(0, 0, width, height)
+                                c.strokeStyle = ink
+                                c.lineWidth = 1.65
+                                c.lineCap = "round"
+                                c.beginPath(); c.arc(9, 9, 5.7, 0, 2 * Math.PI); c.stroke()
+                                c.beginPath(); c.moveTo(13.2, 13.2); c.lineTo(18.2, 18.2); c.stroke()
                             }
-                            Rectangle {
-                                x: 13
-                                y: 13
-                                width: 7
-                                height: 2
-                                radius: 1
-                                rotation: 45
-                                transformOrigin: Item.Left
-                                color: theme.searchGlyph
-                            }
-
-                            Behavior on opacity { NumberAnimation { duration: 150 } }
-                            Behavior on scale { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
                         }
 
                         Item {
@@ -585,10 +405,10 @@ PanelWindow {
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: searchInput.text.length === 0
-                                text: "Search apps, files, and commands..."
-                                color: theme.alpha(theme.muted, 0.70)
+                                text: backend.mode === 0 ? "Search apps" : (backend.mode === 1 ? "Search files" : "Search commands")
+                                color: theme.alpha(theme.foreground, 0.52)
                                 font.family: "Inter, Noto Sans, sans-serif"
-                                font.pixelSize: 12
+                                font.pixelSize: 14
                                 renderType: Text.NativeRendering
                             }
 
@@ -600,7 +420,7 @@ PanelWindow {
                                 selectionColor: theme.alpha(theme.accent, 0.34)
                                 selectedTextColor: theme.textPrimary
                                 font.family: "Inter, Noto Sans, sans-serif"
-                                font.pixelSize: 12
+                                font.pixelSize: 14
                                 renderType: Text.NativeRendering
                                 clip: true
                                 focus: true
@@ -643,8 +463,8 @@ PanelWindow {
                     Layout.preferredHeight: 44
                     radius: 16
                     antialiasing: true
-                    color: theme.segmentFill
-                    border.width: 1
+                    color: "transparent"
+                    border.width: 0
                     border.color: theme.segmentRim
 
                     property int visualMode: root.modeChanging ? root.pendingMode : backend.mode
@@ -652,19 +472,12 @@ PanelWindow {
 
                     Rectangle {
                         id: selectedSegment
-                        x: 2 + modeShelf.visualMode * modeShelf.segmentWidth
-                        y: 2
-                        width: modeShelf.segmentWidth
-                        height: parent.height - 4
-                        radius: 14
-                        antialiasing: true
-                        border.width: 1
-                        border.color: theme.selectedSegmentRim
-                        gradient: Gradient {
-                            GradientStop { position: 0; color: theme.selectedSegmentTop }
-                            GradientStop { position: 0.48; color: theme.selectedSegment }
-                            GradientStop { position: 1; color: theme.selectedSegmentBottom }
-                        }
+                        x: 2 + modeShelf.visualMode * modeShelf.segmentWidth + (modeShelf.segmentWidth-width)/2
+                        y: parent.height - 3
+                        width: 24
+                        height: 2
+                        radius: 1
+                        color: theme.accent
 
                         Behavior on x {
                             NumberAnimation { duration: 245; easing.type: Easing.OutCubic }
@@ -725,27 +538,45 @@ PanelWindow {
                     Layout.minimumHeight: 522
                     radius: 18
                     antialiasing: true
-                    color: theme.resultsFill
-                    border.width: 1
+                    color: "transparent"
+                    border.width: 0
                     border.color: theme.resultsRim
                     clip: true
-
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.leftMargin: 20
-                        anchors.rightMargin: 20
-                        anchors.topMargin: 1
-                        height: 1
-                        radius: 1
-                        antialiasing: true
-                        color: theme.resultsSpecular
-                    }
 
                     Item {
                         id: resultMotion
                         anchors.fill: parent
+                        HoverHandler {
+                            id: edgePointer
+                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                        }
+                        readonly property real edgeZone: 58
+                        readonly property real edgeY: edgePointer.point.position.y - resultList.y
+                        readonly property real edgeSpeed: {
+                            if (!root.shown || root.closing || root.modeChanging || root.quickActionsOpen
+                                    || !root.pointerSelectionEnabled || !edgePointer.hovered
+                                    || !root.resultsScrollable || resultList.dragging || resultList.flicking
+                                    || resultPageScroll.running)
+                                return 0
+                            const y = edgeY
+                            if (y < 0 || y > resultMotion.height - resultList.y) return 0
+                            if (y < edgeZone && resultList.contentY > resultList.originY + 0.5)
+                                return -Math.min(1, (edgeZone-y)/edgeZone) * 11
+                            if (y > resultList.height-edgeZone && resultList.contentY < resultList.originY + root.resultMaxY - 0.5)
+                                return Math.min(1, (y-resultList.height+edgeZone)/edgeZone) * 11
+                            return 0
+                        }
+                        Timer {
+                            interval: 16
+                            repeat: true
+                            running: Math.abs(resultMotion.edgeSpeed) > 0.05
+                            onTriggered: {
+                                const lo = resultList.originY
+                                const hi = lo + root.resultMaxY
+                                resultList.contentY = Math.max(lo, Math.min(hi,
+                                    resultList.contentY + resultMotion.edgeSpeed))
+                            }
+                        }
                         opacity: root.modeChanging ? 0 : 1
                         transform: Translate {
                             x: root.modeChanging
@@ -760,9 +591,11 @@ PanelWindow {
 
                         ListView {
                             id: resultList
-                            anchors.fill: parent
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
                             anchors.topMargin: 2
-                            anchors.bottomMargin: 2
+                            height: Math.max(0, Math.floor((parent.height - 4) / 58) * 58)
                             clip: true
                             spacing: 0
                             model: backend.activeModel
@@ -770,37 +603,16 @@ PanelWindow {
                             boundsBehavior: Flickable.StopAtBounds
                             keyNavigationEnabled: false
                             highlightFollowsCurrentItem: true
-                            highlightMoveDuration: 225
-                            highlightResizeDuration: 170
+                            highlightMoveDuration: root.pointerSelectionEnabled ? 65 : 145
+                            highlightResizeDuration: 65
                             highlightMoveVelocity: -1
 
                             highlight: Item {
                                 Rectangle {
                                     anchors.fill: parent
-                                    anchors.leftMargin: 3
-                                    anchors.rightMargin: 3
-                                    anchors.topMargin: 2
-                                    anchors.bottomMargin: 2
-                                    radius: 14
-                                    antialiasing: true
-                                    border.width: 1
-                                    border.color: theme.selectedRowRim
-                                    gradient: Gradient {
-                                        GradientStop { position: 0; color: theme.selectedRowTop }
-                                        GradientStop { position: 0.52; color: theme.selectedRow }
-                                        GradientStop { position: 1; color: theme.selectedRowBottom }
-                                    }
-                                }
-                                Rectangle {
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.leftMargin: 24
-                                    anchors.rightMargin: 24
-                                    anchors.top: parent.top
-                                    anchors.topMargin: 4
-                                    height: 1
-                                    radius: 1
-                                    color: theme.selectedRowSpecular
+                                    anchors.margins: 3
+                                    radius: 10
+                                    color: theme.alpha(theme.accent,.12)
                                 }
                             }
 

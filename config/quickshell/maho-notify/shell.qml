@@ -15,6 +15,13 @@ ShellRoot {
     property string adaptiveContext: ""
     readonly property real centerMarginX: 16
     readonly property real centerMarginY: 46
+    readonly property int centerWing: 44
+    readonly property int centerScreenHeight: centerOverlay.screen ? centerOverlay.screen.height : 1000
+    readonly property int centerScreenWidth: centerOverlay.screen ? centerOverlay.screen.width : 1600
+    readonly property int centerBodyHeight: Math.min(820, Math.max(1, centerScreenHeight - centerWing * 2 - 24))
+    readonly property int centerCarrierHeight: centerBodyHeight + centerWing * 2
+    readonly property int centerWidth: Math.min(486, centerScreenWidth)
+    readonly property int centerTop: Math.max(0, Math.round((centerScreenHeight - centerCarrierHeight) / 2))
 
     readonly property string stateBase: {
         const configured = Quickshell.env("XDG_STATE_HOME")
@@ -64,21 +71,9 @@ ShellRoot {
 
     function applyCenterPlacement() {
         const surface = centerSurfaceItem()
-        if (!surface)
-            return
-        const maxX = maximumCenterX()
-        const maxY = maximumCenterY()
-        if (centerPlacement.valid) {
-            const spanX = Math.max(0, maxX - centerMarginX)
-            const spanY = Math.max(0, maxY - centerMarginY)
-            surface.x = centerMarginX + spanX * clamp(Number(centerPlacement.normalizedX), 0, 1)
-            surface.y = centerMarginY + spanY * clamp(Number(centerPlacement.normalizedY), 0, 1)
-            return
-        }
-        surface.x = clamp(
-            surfaceX(centerOverlay.width, surface.width, centerMarginX), centerMarginX, maxX
-        )
-        surface.y = centerMarginY
+        if (!surface) return
+        surface.x = 0
+        surface.y = centerWing + Math.round((centerBodyHeight-surface.height)/2)
     }
 
     function persistCenterPlacement() {
@@ -141,8 +136,10 @@ ShellRoot {
 
     HistoryModel {
         id: historyModel
+        adaptiveQuiet: root.adaptiveQuiet
         identityResolver: appIdentityResolver
         onDndEnabledChanged: {
+            notificationModel.reconcilePresentation(historyModel, dndEnabled, root.adaptiveQuiet, root.adaptiveContext)
             if (!dndEnabled && !root.adaptiveQuiet)
                 releaseUntilFree()
         }
@@ -206,7 +203,10 @@ ShellRoot {
                 queued_count: notificationModel.queuedCount,
                 live_count: notificationModel.livePopupCount,
                 dropped_count: notificationModel.droppedPopupCount,
-                suppressed_count: notificationModel.suppressedPopupCount
+                suppressed_count: notificationModel.suppressedPopupCount,
+                sound_status: historyModel.soundStatusText,
+                event_audio: historyModel.eventAudioStatus,
+                vesktop_audio: historyModel.vesktopAudioStatus
             })
         }
 
@@ -225,6 +225,15 @@ ShellRoot {
 
         function dndStatus(): bool {
             return historyModel.dndEnabled
+        }
+
+        function audioStatus(): string {
+            return JSON.stringify({
+                quiet: historyModel.soundQuiet,
+                system: historyModel.eventAudioStatus,
+                vesktop: historyModel.vesktopAudioStatus,
+                message: historyModel.soundStatusText
+            })
         }
 
         function setDnd(enabled: bool): bool {
@@ -293,6 +302,15 @@ ShellRoot {
             return root.centerOpen
         }
 
+        function centerGeometry(): string {
+            const surface = centerLoader.item
+            return JSON.stringify({open: root.centerOpen, presented: root.centerPresented,
+                loaded: surface !== null, x: 0, y: root.centerTop + (surface ? surface.y : root.centerWing),
+                width: root.centerWidth, height: surface ? surface.height : root.centerBodyHeight,
+                carrierWidth: centerOverlay.width, carrierHeight: centerOverlay.height,
+                progress: surface ? surface.revealProgress : 0, page: surface ? surface.page : "", tab: surface ? surface.tab : "", count: surface ? surface.visibleCount : 0})
+        }
+
         function centerLoaded(): bool {
             return centerLoader.item !== null
         }
@@ -317,17 +335,17 @@ ShellRoot {
         centerPresented = true
         Qt.callLater(function() {
             const surface = root.centerSurfaceItem()
-            if (!surface)
+            if (!surface || centerHideDelay.running || !root.centerPresented)
                 return
             surface.timeReference = new Date()
-            surface.openMenuId = ""
-            surface.controlMenuOpen = false
+            surface.resetView()
             root.applyCenterPlacement()
             centerRevealDelay.restart()
         })
     }
 
     onAdaptiveQuietChanged: {
+        notificationModel.reconcilePresentation(historyModel, historyModel.dndEnabled, adaptiveQuiet, adaptiveContext)
         if (!adaptiveQuiet) {
             historyModel.releaseGamingHolds()
             if (!historyModel.dndEnabled)
@@ -344,7 +362,7 @@ ShellRoot {
 
     Timer {
         id: centerHideDelay
-        interval: 130
+        interval: 265
         onTriggered: {
             if (!root.centerOpen)
                 root.centerPresented = false
@@ -356,7 +374,7 @@ ShellRoot {
         interval: 16
         onTriggered: {
             const surface = root.centerSurfaceItem()
-            if (!surface)
+            if (!surface || centerHideDelay.running || !root.centerPresented)
                 return
             root.centerOpen = true
             Qt.callLater(root.applyCenterPlacement)
@@ -395,19 +413,16 @@ ShellRoot {
         }
     }
 
-    // Two bounded rounded blur carriers compound diffusion only under Notify.
-    // Unlike rectangular background-effect regions, these carriers preserve the rounded
-    // alpha mask at the corners and can move with the panel without changing
-    // the foreground material itself.
+    // Bounded, left-edge anchored carrier. Only the center is redesigned.
     PanelWindow {
         id: centerOverlay
-
         anchors {
             top: true
-            bottom: true
             left: true
-            right: true
         }
+        margins { top: root.centerTop }
+        implicitWidth: root.centerWidth
+        implicitHeight: root.centerCarrierHeight
 
         color: "transparent"
         aboveWindows: true
@@ -415,8 +430,10 @@ ShellRoot {
         WlrLayershell.layer: WlrLayer.Overlay
         focusable: root.centerOpen
         exclusionMode: ExclusionMode.Ignore
-        visible: root.centerPresented
+        // Keep the compositor geometry stable; unload the history tree at rest.
+        visible: true
         mask: Region { item: root.centerOpen ? centerLoader.item : null }
+        WlrLayershell.keyboardFocus: root.centerOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
         onWidthChanged: {
             if (root.centerOpen && !root.centerDragging)
@@ -435,14 +452,16 @@ ShellRoot {
 
             sourceComponent: Component {
                 NotificationCenter {
-                    x: root.surfaceX(centerOverlay.width, width, root.centerMarginX)
-                    y: root.centerMarginY
+                    x: 0
+                    y: root.centerWing + Math.round((root.centerBodyHeight-height)/2)
+                    width: root.centerWidth
+                    organicWing: root.centerWing
                     theme: root.centerThemeRef
                     historyModel: root.centerHistoryModelRef
                     identityResolver: root.centerIdentityResolverRef
                     adaptiveQuiet: root.adaptiveQuiet
                     adaptiveContext: root.adaptiveContext
-                    availableHeight: centerOverlay.height
+                    availableHeight: root.centerScreenHeight
                     shown: root.centerOpen
                     onHeightChanged: {
                         if (root.centerOpen && !root.centerDragging)
@@ -457,36 +476,6 @@ ShellRoot {
                             historyModel.releaseUntilFree()
                     }
                 }
-            }
-        }
-
-        // Header-only drag target: controls and notification cards keep their
-        // own pointer behavior. The rounded compositor carriers stay active and
-        // follow final panel geometry so material depth does not change mid-drag.
-        MouseArea {
-            id: centerDragArea
-            z: 600
-            x: centerLoader.item ? centerLoader.item.x + 60 : 0
-            y: centerLoader.item ? centerLoader.item.y + 16 : 0
-            width: centerLoader.item ? Math.max(100, centerLoader.item.width - 220) : 0
-            height: 48
-            enabled: root.centerOpen && centerLoader.item !== null
-            hoverEnabled: true
-            cursorShape: Qt.SizeAllCursor
-            drag.target: centerLoader.item
-            drag.axis: Drag.XAndYAxis
-            drag.minimumX: root.centerMarginX
-            drag.maximumX: root.maximumCenterX()
-            drag.minimumY: root.centerMarginY
-            drag.maximumY: root.maximumCenterY()
-            onPressed: root.centerDragging = true
-            onReleased: {
-                root.centerDragging = false
-                root.persistCenterPlacement()
-            }
-            onCanceled: {
-                root.centerDragging = false
-                root.persistCenterPlacement()
             }
         }
 

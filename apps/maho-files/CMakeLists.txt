@@ -8,11 +8,14 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 DBus)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-unix-2.0)
 # Arch's kio package installs /usr/lib/cmake/KF6KIO/KF6KIOConfig.cmake.
 # Consume that package directly instead of depending on ECM's umbrella FindKF6.
 find_package(KF6KIO CONFIG REQUIRED)
+find_package(KF6Service CONFIG REQUIRED)
 
 qt_standard_project_setup(REQUIRES 6.8)
 
@@ -65,11 +68,17 @@ target_link_libraries(maho-files PRIVATE
     KF6::KIOCore
     KF6::KIOGui
     KF6::KIOFileWidgets
+    KF6::KIOWidgets
+    Qt6::DBus
+    KF6::Service
+    PkgConfig::GIO
 )
 
 
 if(MAHO_FILES_BUILD_TESTS)
-    find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
+    find_package(Qt6 6.8 REQUIRED COMPONENTS Test Network)
+    target_link_libraries(maho-files PRIVATE Qt6::Test)
+    target_compile_definitions(maho-files PRIVATE MAHO_FILES_TEST_HARNESS)
 
     qt_add_executable(maho-files-model-tests
         tests/MahoDirectoryModelTest.cpp
@@ -83,15 +92,25 @@ if(MAHO_FILES_BUILD_TESTS)
         Qt6::Widgets
         Qt6::Quick
         Qt6::Test
+        Qt6::Network
         KF6::KIOCore
         KF6::KIOGui
         KF6::KIOFileWidgets
+    KF6::KIOWidgets
+    Qt6::DBus
+        KF6::Service
+    PkgConfig::GIO
     )
 
     enable_testing()
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test-home")
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test-xdg-data")
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test-xdg-config" "${CMAKE_CURRENT_BINARY_DIR}/test-xdg-cache" "${CMAKE_CURRENT_BINARY_DIR}/test-tmp")
     add_test(NAME maho-files-model-ops COMMAND maho-files-model-tests)
-    set_tests_properties(maho-files-model-ops PROPERTIES
-        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    add_test(NAME maho-files-ui-interactions COMMAND maho-files --test-ui-interactions)
+    set_tests_properties(maho-files-model-ops maho-files-ui-interactions PROPERTIES
+        TIMEOUT 90
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home;XDG_DATA_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-xdg-data;XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-xdg-config;XDG_CACHE_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-xdg-cache;TMPDIR=${CMAKE_CURRENT_BINARY_DIR}/test-tmp;GIO_USE_VFS=local"
     )
 endif()
 

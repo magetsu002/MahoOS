@@ -159,6 +159,29 @@ QtObject {
         return Boolean(quietEnabled) && notification.urgency !== NotificationUrgency.Critical
     }
 
+    function reconcilePresentation(history, dnd, adaptiveQuiet, context) {
+        const remove = []
+        function keep(group) {
+            const decision = history.presentationDecision(group.notification, dnd, adaptiveQuiet, context)
+            if (!decision.suppress)
+                return true
+            history.holdExisting(group.notification, decision)
+            remove.push(group.notification)
+            return false
+        }
+        // Publish both filtered lists before expiring; close callbacks must not
+        // promote an old queued popup while DND is being enabled.
+        const visible = visibleNotifications.filter(keep)
+        const queued = queuedNotifications.filter(keep)
+        while (visible.length + replayEntries.length < maxVisible && queued.length > 0)
+            visible.push(queued.shift())
+        visibleNotifications = visible
+        queuedNotifications = queued
+        suppressedPopupCount += remove.length
+        for (const notification of remove)
+            notification.expire()
+    }
+
     function enqueue(notification, dndEnabled) {
         if (!notification || contains(notification))
             return false

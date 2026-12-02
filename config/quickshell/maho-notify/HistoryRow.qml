@@ -18,16 +18,13 @@ Rectangle {
     signal activated()
     signal menuToggleRequested(string entryId)
 
-    readonly property real metadataHeight: timeLabel.implicitHeight + 8 + actionLane.height
-    implicitHeight: Math.max(textColumn.implicitHeight, metadataHeight, 46) + 32
-    radius: 15
+    implicitHeight: Math.max(textColumn.implicitHeight, 38) + 24
+    radius: 10
     antialiasing: true
-    color: row.unread
-        ? (historyHover.hovered ? theme.rowUnreadHover : theme.rowUnread)
-        : (historyHover.hovered ? theme.rowHover : theme.rowFill)
-    border.width: 1
+    color: historyHover.hovered || row.menuOpen ? theme.alpha(theme.foreground, 0.055) : "transparent"
+    border.width: row.critical ? 1 : 0
     border.color: row.critical ? theme.criticalRim : theme.rowRim
-    scale: historyTap.pressed ? 0.996 : 1
+    scale: 1
     clip: false
     z: row.menuOpen ? 30 : 0
 
@@ -35,20 +32,21 @@ Rectangle {
     Behavior on border.color { ColorAnimation { duration: 145; easing.type: Easing.OutCubic } }
     Behavior on scale { NumberAnimation { duration: 105; easing.type: Easing.OutCubic } }
 
-    // One quiet inner reflection is enough to read as glass. The previous
-    // full-card inset gradient produced doubled contours and faint horizontal
-    // seams around stacked history rows.
     Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: 18
-        anchors.rightMargin: 18
-        anchors.top: parent.top
-        anchors.topMargin: 1
+        anchors.leftMargin: 58
+        anchors.rightMargin: 10
+        anchors.bottom: parent.bottom
         height: 1
-        radius: 1
-        antialiasing: true
-        color: row.critical ? theme.criticalWash : theme.rowTopWash
+        color: theme.divider
+    }
+    Rectangle {
+        x: 3
+        y: 21
+        width: 4; height: 4; radius: 2
+        visible: row.unread
+        color: theme.accent
     }
 
     HoverHandler { id: historyHover }
@@ -68,10 +66,10 @@ Rectangle {
     Item {
         id: content
         anchors.fill: parent
-        anchors.leftMargin: 16
-        anchors.rightMargin: 14
-        anchors.topMargin: 16
-        anchors.bottomMargin: 16
+        anchors.leftMargin: 10
+        anchors.rightMargin: 10
+        anchors.topMargin: 12
+        anchors.bottomMargin: 12
 
         // Keep every application identity inside one fixed optical lane.
         // Icons with different intrinsic artwork no longer shift the text grid
@@ -81,16 +79,18 @@ Rectangle {
             anchors.left: parent.left
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            width: 48
+            width: 36
 
             AppIcon {
                 id: appIcon
-                anchors.centerIn: parent
+                anchors.top: parent.top
+                anchors.topMargin: 2
+                anchors.horizontalCenter: parent.horizontalCenter
                 theme: row.theme
                 identityResolver: row.identityResolver
                 entry: row.entry
-                iconSize: 44
-                cornerRadius: 12
+                iconSize: 34
+                cornerRadius: 9
                 backgroundColor: theme.alpha(row.critical ? theme.error : theme.accent, 0.10)
                 foregroundColor: row.critical ? theme.error : theme.accent
             }
@@ -100,162 +100,59 @@ Rectangle {
             id: textColumn
             anchors.left: iconLane.right
             anchors.leftMargin: 12
-            anchors.right: metaLane.left
-            anchors.rightMargin: 14
+            anchors.right: parent.right
+            anchors.rightMargin: 2
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 3
-
-            Text {
-                width: parent.width
-                text: entry.appName || "Notification"
-                color: theme.textSecondary
-                font.pixelSize: 11
-                font.weight: Font.Medium
-                elide: Text.ElideRight
-                textFormat: Text.PlainText
+            spacing: 5
+            Item {
+                width: parent.width; height: 15
+                Text {
+                    anchors.left: parent.left; anchors.right: timeLabel.left
+                    anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
+                    text: (entry.appName || "Notification") + (Number(entry.groupCount || 1)>1 ? "  ("+entry.groupCount+")" : "")
+                    color: theme.textSecondary
+                    font.family: "Inter"; font.pixelSize: 10; font.weight: Font.Medium
+                    elide: Text.ElideRight; textFormat: Text.PlainText
+                }
+                Text {
+                    id: timeLabel
+                    anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                    text: row.relativeTimestamp
+                    color: theme.textSecondary
+                    font.family: "Inter"; font.pixelSize: 10
+                    textFormat: Text.PlainText
+                }
             }
-
             Text {
                 width: parent.width
                 text: entry.summary || entry.appName || "Notification"
                 color: theme.textPrimary
-                font.pixelSize: 13
+                font.family: "Inter"; font.pixelSize: 13
                 font.weight: Font.DemiBold
-                maximumLineCount: 2
-                wrapMode: Text.Wrap
-                elide: Text.ElideRight
+                maximumLineCount: 2; wrapMode: Text.Wrap; elide: Text.ElideRight
                 textFormat: Text.PlainText
             }
-
             Text {
                 width: parent.width
                 visible: text.length > 0
                 text: entry.body || ""
                 color: theme.textBody
-                font.pixelSize: 11
-                lineHeight: 1.16
-                wrapMode: Text.Wrap
-                maximumLineCount: row.expanded ? 6 : 2
-                elide: Text.ElideRight
+                font.family: "Inter"; font.pixelSize: 12
+                lineHeight: 1.15; wrapMode: Text.Wrap
+                maximumLineCount: row.expanded ? 6 : 2; elide: Text.ElideRight
                 textFormat: Text.PlainText
             }
-
             Text {
                 width: parent.width
-                visible: row.held
-                text: entry.holdReason && String(entry.holdReason).length > 0
-                    ? "Held · " + String(entry.holdReason)
-                    : "Held"
-                color: theme.heldTagText
-                font.pixelSize: 10
-                font.weight: Font.Medium
+                visible: row.held && controller.tab !== "held"
+                text: entry.holdReason ? "Held, " + String(entry.holdReason) : "Held"
+                color: theme.heldTagText; font.pixelSize: 10
                 textFormat: Text.PlainText
-            }
-
-            Text {
-                width: parent.width
-                visible: Number(entry.groupCount || 1) > 1
-                text: String(entry.groupCount) + " grouped"
-                color: theme.textFaint
-                font.pixelSize: 9
-                font.weight: Font.Medium
-                textFormat: Text.PlainText
-            }
-        }
-
-        // Timestamp and overflow affordance own one dedicated metadata lane.
-        // Stacking them vertically prevents the hover plate from crowding short
-        // relative timestamps such as "20m ago" while keeping both right-aligned.
-        Item {
-            id: metaLane
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            width: 78
-
-            Text {
-                id: timeLabel
-                anchors.right: parent.right
-                y: textColumn.y
-                text: row.relativeTimestamp
-                color: theme.textFaint
-                font.pixelSize: 10
-                font.weight: Font.Medium
-                horizontalAlignment: Text.AlignRight
-                textFormat: Text.PlainText
-            }
-
-            // A stable action lane keeps the hover box geometrically centered
-            // and leaves a guaranteed gap below the timestamp.
-            Item {
-                id: actionLane
-                anchors.right: parent.right
-                anchors.top: timeLabel.bottom
-                anchors.topMargin: 8
-                width: 36
-                height: 30
-
-                // Fixed geometry: hover only changes opacity/scale, never
-                // position, so the plate remains optically attached to dots.
-                Rectangle {
-                    id: menuButton
-                    anchors.centerIn: parent
-                    width: 30
-                    height: 30
-                    radius: 10
-                    transformOrigin: Item.Center
-                    opacity: historyHover.hovered || row.menuOpen ? 1 : 0
-                    scale: historyHover.hovered || row.menuOpen ? 1 : 0.96
-                    color: menuMouse.pressed
-                        ? theme.controlPressed
-                        : (menuMouse.containsMouse || row.menuOpen ? theme.controlHover : "transparent")
-                    border.width: menuMouse.containsMouse || row.menuOpen ? 1 : 0
-                    border.color: theme.controlRim
-                    antialiasing: true
-
-                    Behavior on color { ColorAnimation { duration: 110; easing.type: Easing.OutCubic } }
-                    Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                    Behavior on scale { NumberAnimation { duration: 135; easing.type: Easing.OutCubic } }
-
-                    Item {
-                        id: dotCluster
-                        anchors.centerIn: parent
-                        width: 15
-                        height: 3
-
-                        Row {
-                            anchors.centerIn: parent
-                            spacing: 3
-
-                            Repeater {
-                                model: 3
-
-                                Rectangle {
-                                    width: 3
-                                    height: 3
-                                    radius: 1.5
-                                    antialiasing: true
-                                    color: theme.textSecondary
-                                }
-                            }
-                        }
-                    }
-
-                    MouseArea {
-                        id: menuMouse
-                        anchors.fill: parent
-                        enabled: (menuBtton.opacity > 0.01 || row.menuOpen)
-                            && !controller.historyScrollbarDragging
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: row.menuToggleRequested(String(entry.id))
-                    }
-                }
             }
         }
     }
 
     function menuAnchorFor(target) {
-        return menuButton.mapToItem(target, menuButton.width / 2, menuButton.height / 2)
+        return row.mapToItem(target, row.width - 16, 18)
     }
 }

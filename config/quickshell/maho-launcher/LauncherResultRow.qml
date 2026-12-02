@@ -27,7 +27,7 @@ Item {
     readonly property bool pressed: tap.pressed
 
     height: 58
-    x: root.pointerHovered && !root.selected ? 2 : 0
+    x: 0
     scale: pressed ? 0.994 : 1
 
     Behavior on x { NumberAnimation { duration: 165; easing.type: Easing.OutCubic } }
@@ -42,7 +42,7 @@ Item {
         radius: 14
         antialiasing: true
         color: root.pointerHovered && !root.selected ? root.palette.rowHover : "transparent"
-        border.width: 1
+        border.width: 0
         border.color: root.pointerHovered && !root.selected ? root.palette.rowHoverRim : "transparent"
 
         Behavior on color { ColorAnimation { duration: 155; easing.type: Easing.OutCubic } }
@@ -79,8 +79,8 @@ Item {
     Column {
         anchors.left: iconWell.right
         anchors.leftMargin: 14
-        anchors.right: chevron.left
-        anchors.rightMargin: 16
+        anchors.right: parent.right
+        anchors.rightMargin: 18
         anchors.verticalCenter: parent.verticalCenter
         spacing: 3
 
@@ -118,6 +118,7 @@ Item {
         anchors.rightMargin: 18
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: -1
+        visible: false
         text: "›"
         color: root.selected
             ? root.palette.alpha(root.palette.foreground, 0.82)

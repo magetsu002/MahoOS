@@ -261,6 +261,8 @@ runtime_current() {
 }
 
 refresh_runtime() {
+    # Use Arch system Node/npm, not a project-specific NVM version.
+    local PATH="/usr/bin:/bin:$PATH"
     [ -r "$SOURCE_ASAR" ] || return 1
     [ -r "$PATCHER" ] || {
         printf 'vesktop-guard: patcher missing: %s\n' "$PATCHER" >&2

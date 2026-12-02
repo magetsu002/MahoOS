@@ -43,7 +43,10 @@ jobs:
             ninja \
             qt6-base \
             qt6-declarative \
-            kio
+            kio \
+            glib2 \
+            pkgconf \
+            dbus
 
       - uses: actions/checkout@v4
 
@@ -52,6 +55,7 @@ jobs:
           bash tests/maho-files-qml-contracts.sh
           bash tests/maho-files-dnd-search-contracts.sh
           bash tests/maho-files-ux-closure-contracts.sh
+          bash tests/maho-files-icon-contracts.sh
 
       - name: Configure native app
         run: |
@@ -70,7 +74,7 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          ctest --test-dir build/maho-files --output-on-failure -R maho-files-model-ops
+          dbus-run-session -- ctest --test-dir build/maho-files --output-on-failure
 
       - name: Binary proof
         env:

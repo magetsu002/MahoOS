@@ -41,17 +41,17 @@ Item {
     function promptDescription() {
         switch (root.promptKind) {
         case "pin":
-            return "BlueZ is requesting the device PIN."
+            return "Enter the PIN for this device."
         case "passkey":
-            return "BlueZ is requesting a six-digit passkey."
+            return "Enter the six-digit passkey."
         case "confirm":
             return "Confirm that this number matches the one shown on the other device."
         case "authorize":
-            return "BlueZ is asking whether this device may pair with MahoOS."
+            return "Allow this device to pair with MahoOS?"
         case "authorize-service":
             return root.bluetooth.pairingServiceUuid
-                ? "BlueZ is asking to authorize service " + root.bluetooth.pairingServiceUuid + "."
-                : "BlueZ is asking to authorize a Bluetooth service."
+                ? "Allow Bluetooth service " + root.bluetooth.pairingServiceUuid + "."
+                : "Allow this Bluetooth service?"
         case "display-pin":
         case "display-passkey":
             return "Type this code on the other device when it asks."
@@ -78,7 +78,14 @@ Item {
         root.bluetooth.respondPairing(false, "")
     }
 
-    Column {
+    Flickable {
+        anchors.fill: parent
+        clip: true
+        contentWidth: width
+        contentHeight: Math.max(height, promptColumn.implicitHeight + 16)
+        boundsBehavior: Flickable.StopAtBounds
+        Column {
+        id: promptColumn
         anchors.centerIn: parent
         width: Math.min(parent.width - 54, 360)
         spacing: 13
@@ -125,11 +132,11 @@ Item {
                 border.width: 1
                 border.color: chrome.theme.alpha(chrome.theme.outline, 0.09)
 
-                BluetoothGlyph {
-                    anchors.fill: parent
-                    symbol: "󰂯"
-                    glyphColor: chrome.textPrimary
-                    pixelSize: 30
+                MahoSystemGlyph {
+                    anchors.centerIn: parent
+                    width: 32; height: 32
+                    symbol: "bluetooth"
+                    glyphColor: chrome.accent
                 }
             }
         }
@@ -332,7 +339,7 @@ Item {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             text: root.bluetooth.activeAction === "connect" ? "Connecting…"
-                : root.bluetooth.pairingActive ? "BlueZ pairing session active"
+                : root.bluetooth.pairingActive ? "Pairing…"
                 : root.stage
             color: chrome.theme.alpha(chrome.textSecondary, 0.68)
             font.family: "Inter"
@@ -378,6 +385,7 @@ Item {
         }
     }
 
+    }
     Connections {
         target: root.bluetooth
         function onPairingPromptRequestIdChanged() {

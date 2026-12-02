@@ -21,7 +21,7 @@ Edge owns interaction/presentation state only. The underlying state continues to
 
 ## Link
 
-Maho Link is the connectivity surface.
+Maho Link is the connectivity surface. The current presentation is an edge-attached pocket with a stable compositor carrier, animated contour, and distinct Wi-Fi and Bluetooth pages. It retains the shared palette and scoped compositor blur; connectivity authority is unchanged.
 
 ### Wi-Fi
 
@@ -42,12 +42,17 @@ Maho Files is a native Qt Quick application backed by KDE Frameworks.
 - KIO provides listing, metadata, navigation, and file operations.
 - KFilePlacesModel/Solid provide places and device setup/eject/teardown behavior.
 - Maho Files provides the product UX, search/navigation behavior, and palette integration.
+- GIO/XDG MIME associations select and launch local file handlers; KIO remains the file-operation authority.
+- The visible model reconciles rows by URL across incremental directory, search, and Recent updates. Tab state includes local search queries and viewport offsets.
+- File operations retain native conflict handling. Maho owns its cut/paste selection bookkeeping and protects newer clipboard selections from an earlier operation's completion.
+- Local tabs may be restored across launches. Remote URLs are excluded from persisted session state. The second pane is a navigation and transfer destination; it does not create a competing mutation manager.
+- Numbering and previewed find/replace (including regular expressions) are available for bulk renaming. Find/replace uses Linux no-replace rename with identity checks and best-effort rollback; it is a narrow exception to KIO-backed rename and has no undo. Redo is currently limited to verified individual renames.
 
-Copy, move, trash, rename, mount/setup, eject, and teardown must stay on those backend contracts rather than becoming a parallel filesystem/device implementation.
+Copy, move, trash, ordinary rename, mount/setup, eject, and teardown stay on their existing backend contracts. The bounded batch-replace exception above does not introduce an independent filesystem or device authority. Hardware removal, external drag-and-drop, full directory conflict matrices and prolonged soak testing remain integration verification areas.
 
 ## Notify
 
-Maho Notify owns Maho's notification presentation, history, unread state, actions, and Do Not Disturb behavior.
+Maho Notify owns Maho's notification presentation, history, unread state, actions, and Do Not Disturb behavior. Its current center is a left-edge pocket with scoped blur and a bounded carrier.
 
 Application identity should resolve through the shared application/XDG model rather than a separate notification-only application registry. Notification UI state must not become MahoSystem health/trust state.
 
