@@ -28,14 +28,14 @@ MahoOS is a Pre-V1 Arch-based operating system and desktop platform built around
 
 ### Desktop components
 
-Current component previews are rendered from the updated UI source in an isolated offscreen demonstration environment. Networks, devices, notifications, clipboard entries, and file listings are synthetic. Launcher and Dock use a preview-only window carrier and sample app icons. Compositor blur is not represented.
+Dock, Notify and Link use cropped, AI-assisted illustrative edits of desktop captures, with network and device identifiers redacted. They are not pixel-exact screenshots. Launcher, Files and Clipboard are isolated renders of the current UI with demonstration data; compositor blur is not represented in those renders.
 
 <details>
 <summary><strong>Maho Dock</strong> — translucent material and application controls</summary>
 <br>
 <p align="center">
   <a href="docs/assets/preview/maho-dock.png">
-    <img src="docs/assets/preview/maho-dock.png" alt="Current Maho Dock with demonstration application icons" width="100%">
+    <img src="docs/assets/preview/maho-dock.png" alt="Maho Dock desktop illustration" width="100%">
   </a>
 </p>
 </details>
@@ -45,7 +45,7 @@ Current component previews are rendered from the updated UI source in an isolate
 <br>
 <p align="center">
   <a href="docs/assets/preview/maho-launcher.png">
-    <img src="docs/assets/preview/maho-launcher.png" alt="Maho Launcher" width="82%">
+    <img src="docs/assets/preview/maho-launcher.png" alt="Maho Launcher" width="100%">
   </a>
 </p>
 </details>
@@ -56,14 +56,14 @@ Current component previews are rendered from the updated UI source in an isolate
 <p align="center">
   <strong>Wi-Fi</strong><br><br>
   <a href="docs/assets/preview/maho-link-wifi.png">
-    <img src="docs/assets/preview/maho-link-wifi.png" alt="Maho Link Wi-Fi view" width="54%">
+    <img src="docs/assets/preview/maho-link-wifi.png" alt="Maho Link Wi-Fi illustration with redacted network names" width="100%">
   </a>
 </p>
 
 <p align="center">
   <strong>Bluetooth</strong><br><br>
   <a href="docs/assets/preview/maho-link-bluetooth.png">
-    <img src="docs/assets/preview/maho-link-bluetooth.png" alt="Maho Link Bluetooth view" width="54%">
+    <img src="docs/assets/preview/maho-link-bluetooth.png" alt="Maho Link Bluetooth illustration with redacted device names" width="100%">
   </a>
 </p>
 
@@ -85,7 +85,7 @@ Current component previews are rendered from the updated UI source in an isolate
 <br>
 <p align="center">
   <a href="docs/assets/preview/maho-notify.png">
-    <img src="docs/assets/preview/maho-notify.png" alt="Maho Notify notification center" width="58%">
+    <img src="docs/assets/preview/maho-notify.png" alt="Maho Notify desktop illustration" width="100%">
   </a>
 </p>
 </details>
@@ -95,7 +95,7 @@ Current component previews are rendered from the updated UI source in an isolate
 <br>
 <p align="center">
   <a href="docs/assets/preview/maho-clipboard.png">
-    <img src="docs/assets/preview/maho-clipboard.png" alt="Current Maho Clipboard with demonstration history" width="58%">
+    <img src="docs/assets/preview/maho-clipboard.png" alt="Current Maho Clipboard with demonstration history" width="100%">
   </a>
 </p>
 </details>
