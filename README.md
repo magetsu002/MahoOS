@@ -12,30 +12,9 @@ MahoOS is a Pre-V1 Arch-based operating system and desktop platform built around
 
 **Pre-V1:** active development. Interfaces and guarantees may still change before V1.
 
-## Desktop
-
-MahoShell uses a shared wallpaper-derived material language across Dock, Launcher, Link, Notify, Clipboard, and Files. The current desktop includes edge-attached connectivity and notification surfaces, a top-edge launcher, and a translucent dock.
-
-Maho Files is a native Qt Quick file manager with KIO operations and GIO/XDG application associations. Tabs retain searches and scroll positions; local sessions can be restored. It includes recursive search, bookmarks, split browsing, drag-and-drop, native conflict dialogs, and previewed batch renaming.
-
-This is a Pre-V1 implementation, not a claim that every workflow or hardware configuration is certified. For verification boundaries, see [Desktop and platform architecture](docs/architecture/desktop-platform.md).
-
 ## Preview
 
-<p align="center">
-  <a href="docs/assets/preview/maho-files.png">
-    <img src="docs/assets/preview/maho-files.png" alt="Current Maho Files with folders and file-type icons in a synthetic home directory" width="100%">
-  </a>
-</p>
-
-<p align="center"><sub>Current native Files UI, rendered offscreen using synthetic files and a demonstration palette. Compositor blur is not represented in this capture.</sub></p>
-
-### Earlier desktop captures
-
-The remaining images document earlier visual builds; they are retained as historical previews until current compositor screenshots can be captured in an isolated session.
-
-
-<details>
+<details open>
 <summary><strong>Maho Lock / SDDM</strong></summary>
 <br>
 <p align="center">
@@ -45,22 +24,18 @@ The remaining images document earlier visual builds; they are retained as histor
 </p>
 </details>
 
+<p align="center"><sub>SDDM login screen preview.</sub></p>
+
+### Desktop components
+
+Current component previews are rendered from the updated UI source in an isolated offscreen demonstration environment. Networks, devices, notifications, clipboard entries, and file listings are synthetic. Launcher and Dock use a preview-only window carrier and sample app icons. Compositor blur is not represented.
+
 <details>
-<summary><strong>Desktop &amp; Dock</strong> — window previews, dock, and desktop composition</summary>
+<summary><strong>Maho Dock</strong> — translucent material and application controls</summary>
 <br>
 <p align="center">
   <a href="docs/assets/preview/maho-dock.png">
-    <img src="docs/assets/preview/maho-dock.png" alt="MahoOS desktop, window preview, and dock" width="100%">
-  </a>
-</p>
-</details>
-
-<details>
-<summary><strong>Maho Edge</strong> — system controls, health, media, and entry points</summary>
-<br>
-<p align="center">
-  <a href="docs/assets/preview/maho-edge.png">
-    <img src="docs/assets/preview/maho-edge.png" alt="Maho Edge quick controls" width="58%">
+    <img src="docs/assets/preview/maho-dock.png" alt="Current Maho Dock with demonstration application icons" width="100%">
   </a>
 </p>
 </details>
@@ -95,7 +70,15 @@ The remaining images document earlier visual builds; they are retained as histor
 <p align="center"><sub>NetworkManager owns networking state. BlueZ owns Bluetooth state.</sub></p>
 </details>
 
-
+<details>
+<summary><strong>Maho Files</strong> — native Qt/KIO file management</summary>
+<br>
+<p align="center">
+  <a href="docs/assets/preview/maho-files.png">
+    <img src="docs/assets/preview/maho-files.png" alt="Current Maho Files with folders and file-type icons in a synthetic home directory" width="100%">
+  </a>
+</p>
+</details>
 
 <details>
 <summary><strong>Maho Notify</strong> — held delivery, Adaptive Focus, and notification history</summary>
@@ -103,6 +86,30 @@ The remaining images document earlier visual builds; they are retained as histor
 <p align="center">
   <a href="docs/assets/preview/maho-notify.png">
     <img src="docs/assets/preview/maho-notify.png" alt="Maho Notify notification center" width="58%">
+  </a>
+</p>
+</details>
+
+<details>
+<summary><strong>Maho Clipboard</strong> — searchable history and pinned items</summary>
+<br>
+<p align="center">
+  <a href="docs/assets/preview/maho-clipboard.png">
+    <img src="docs/assets/preview/maho-clipboard.png" alt="Current Maho Clipboard with demonstration history" width="58%">
+  </a>
+</p>
+</details>
+
+### Earlier desktop captures
+
+These retained images show earlier desktop builds, rather than newly captured current surfaces.
+
+<details>
+<summary><strong>Maho Edge</strong> — system controls, health, media, and entry points</summary>
+<br>
+<p align="center">
+  <a href="docs/assets/preview/maho-edge.png">
+    <img src="docs/assets/preview/maho-edge.png" alt="Maho Edge quick controls" width="58%">
   </a>
 </p>
 </details>
@@ -127,6 +134,14 @@ The remaining images document earlier visual builds; they are retained as histor
 </p>
 <p align="center"><sub>Wallpaper-driven palettes keep the shell visually coherent with the active desktop.</sub></p>
 </details>
+
+## Desktop
+
+MahoShell uses a shared wallpaper-derived material language across Dock, Launcher, Link, Notify, Clipboard, and Files. The current desktop includes edge-attached connectivity and notification surfaces, a top-edge launcher, and a translucent dock.
+
+Maho Files is a native Qt Quick file manager with KIO operations and GIO/XDG application associations. Tabs retain searches and scroll positions; local sessions can be restored. It includes recursive search, bookmarks, split browsing, drag-and-drop, native conflict dialogs, and previewed batch renaming.
+
+This is a Pre-V1 implementation, not a claim that every workflow or hardware configuration is certified. For verification boundaries, see [Desktop and platform architecture](docs/architecture/desktop-platform.md).
 
 ## Why MahoOS
 
