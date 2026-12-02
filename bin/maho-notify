@@ -313,6 +313,30 @@ doctor() {
         printf 'PASS  log            bounded access at %s\n' "$LOG"
     fi
 
+    if notify_running && grep -Fq 'function audioStatus(): string' "$CONFIG"; then
+        local audio_json
+        audio_json="$(ipc_value audioStatus || true)"
+        if AUDIO_META="$audio_json" python - <<'PY_AUDIO'
+import json, os, sys
+try:
+    value = json.loads(os.environ['AUDIO_META'])
+    system = value.get('system', {})
+    vesktop = value.get('vesktop', {})
+    valid = system.get('ok') and system.get('quiet') == value.get('quiet')
+    if value.get('quiet') and vesktop.get('running'):
+        valid = valid and vesktop.get('ready') and vesktop.get('quiet') == value.get('quiet')
+except (ValueError, TypeError):
+    valid = False
+sys.exit(0 if valid else 1)
+PY_AUDIO
+        then
+            echo "PASS  sound control  event policy and connected Discord integration verified"
+        else
+            echo "FAIL  sound control  pending or unavailable; inspect maho-notify audio-status"
+            failed=1
+        fi
+    fi
+
     echo
     if [ "$failed" -eq 0 ]; then
         echo "PASS  doctor         no blocking notification problems detected"
@@ -351,6 +375,9 @@ print(json.dumps({
     "adaptive_quiet": bool(meta.get("adaptive_quiet", False)),
     "history_count": int(meta.get("history_count", 0)),
     "unread_count": int(meta.get("unread_count", 0)),
+    "sound_status": str(meta.get("sound_status", "Notification audio status unavailable")),
+    "event_audio": meta.get("event_audio", {}),
+    "vesktop_audio": meta.get("vesktop_audio", {}),
 }, separators=(",", ":")))
 PY
                 return
@@ -701,6 +728,17 @@ case "${1:-run}" in
     dnd)
         manage_dnd "${2:-status}"
         ;;
+    audio-status)
+        if notify_running; then
+            ipc_value audioStatus
+        else
+            echo '{"ok":false,"message":"Maho Notify is inactive"}'
+            exit 1
+        fi
+        ;;
+    audio-restore)
+        python "$STATE_HELPER" restore-audio
+        ;;
     adaptive-quiet)
         manage_adaptive_quiet "${2:-status}"
         ;;
@@ -730,6 +768,7 @@ Commands:
   settings-status Emit the bounded state needed by Maho Settings.
   reload         Restart Maho Notify through the managed runtime path.
   dnd ...        Read or change persistent Do Not Disturb state.
+  audio-status   Report applied sound suppression and Discord coverage.
   adaptive-quiet Read or change temporary adaptive popup suppression.
   history clear  Clear retained history without printing its content.
   center         Open the bounded Maho Notification Center.\n  toggle-center  Toggle the bounded Maho Notification Center.

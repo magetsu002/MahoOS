@@ -13,6 +13,22 @@ Scope {
     readonly property int groupWindowMs: 2 * 60 * 1000
     property var entries: []
     property bool dndEnabled: false
+    property bool adaptiveQuiet: false
+    readonly property bool soundQuiet: dndEnabled || adaptiveQuiet
+    property var eventAudioStatus: ({"ok": false})
+    property var vesktopAudioStatus: ({"ready": false})
+    property bool statusPending: false
+    readonly property string soundStatusText: !eventAudioStatus.ok || eventAudioStatus.quiet !== soundQuiet
+        ? "Notification sound control pending or unavailable"
+        : (!soundQuiet
+        ? "Notification audio restored"
+        : (!eventAudioStatus.ok || eventAudioStatus.quiet !== soundQuiet
+            ? "Sound suppression pending or unavailable"
+            : (vesktopAudioStatus.ready && vesktopAudioStatus.quiet === soundQuiet
+                ? "System and Discord alerts silenced · calls and media stay audible"
+                : (vesktopAudioStatus.running
+                    ? "System alerts silenced · Discord needs its sound integration"
+                    : "System alerts silenced · calls and media stay audible"))))
     property bool loaded: false
     property bool dirtyBeforeLoad: false
     property int serial: 0
@@ -31,6 +47,7 @@ Scope {
 
     onUnreadCountChanged: scheduleStatusPublish()
     onDndEnabledChanged: scheduleStatusPublish()
+    onSoundQuietChanged: scheduleStatusPublish()
     onLoadedChanged: scheduleStatusPublish()
 
     function boundedText(value, maximum) {
@@ -185,6 +202,20 @@ Scope {
         scheduleSave()
     }
 
+    function holdExisting(notification, decision) {
+        const index = entryIndexById(protocolEntries[String(notification.id)])
+        if (index < 0)
+            return
+        const next = entries.slice()
+        next[index] = Object.assign({}, next[index], {
+            held: decision.held,
+            holdReason: decision.holdReason,
+            deliveryMode: decision.deliveryMode
+        })
+        entries = next
+        scheduleSave()
+    }
+
     function prune(source) {
         const cutoff = Date.now() - maxAgeMs
         const seen = ({})
@@ -237,14 +268,16 @@ Scope {
     }
 
     function publishStatus() {
-        if (!loaded || !persistence.running)
+        if (!loaded || !persistence.running || statusPending)
             return
+        statusPending = true
         persistence.write(JSON.stringify({
             "op": "publish_status",
             "status": {
                 "version": 1,
                 "unread_count": unreadCount,
                 "dnd": dndEnabled,
+                "quiet": soundQuiet,
                 "active": true
             }
         }) + "\n")
@@ -272,6 +305,11 @@ Scope {
         }
         if (!response.ok)
             return
+        if (response.op === "status_published") {
+            statusPending = false
+            eventAudioStatus = response.audio || ({"ok": false})
+            vesktopAudioStatus = response.vesktop || ({"ready": false})
+        }
         if (response.op === "state") {
             const state = response.state || ({})
             dndEnabled = Boolean(state.dnd)
@@ -600,6 +638,13 @@ Scope {
     }
 
     Timer {
+        interval: 1000
+        repeat: true
+        running: model.loaded
+        onTriggered: model.publishStatus()
+    }
+
+    Timer {
         id: statusDelay
         interval: 60
         repeat: false
@@ -611,7 +656,14 @@ Scope {
         command: ["python", Quickshell.shellPath("state.py"), "serve"]
         stdinEnabled: true
         running: true
-        onStarted: write(JSON.stringify({"op": "load"}) + "\n")
+        onStarted: {
+            model.statusPending = false
+            write(JSON.stringify({"op": "load"}) + "\n")
+        }
+        onExited: {
+            model.statusPending = false
+            model.eventAudioStatus = ({"ok": false})
+        }
         stdout: SplitParser {
             onRead: data => model.handleResponse(data)
         }

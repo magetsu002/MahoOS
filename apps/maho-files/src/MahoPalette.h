@@ -15,6 +15,8 @@ class MahoPalette final : public QObject
     Q_PROPERTY(QColor foreground READ foreground NOTIFY paletteChanged)
     Q_PROPERTY(QColor muted READ muted NOTIFY paletteChanged)
     Q_PROPERTY(QColor accent READ accent NOTIFY paletteChanged)
+    Q_PROPERTY(QColor secondary READ secondary NOTIFY paletteChanged)
+    Q_PROPERTY(QColor tertiary READ tertiary NOTIFY paletteChanged)
     Q_PROPERTY(QColor border READ border NOTIFY paletteChanged)
     Q_PROPERTY(QColor shadow READ shadow NOTIFY paletteChanged)
     Q_PROPERTY(QString mode READ mode NOTIFY paletteChanged)
@@ -28,6 +30,8 @@ public:
     QColor foreground() const;
     QColor muted() const;
     QColor accent() const;
+    QColor secondary() const;
+    QColor tertiary() const;
     QColor border() const;
     QColor shadow() const;
     QString mode() const;
@@ -54,6 +58,8 @@ private:
     QColor m_foreground {"#eee9e7"};
     QColor m_muted {"#c9c0bd"};
     QColor m_accent {"#b7a39d"};
+    QColor m_secondary {"#b7a39d"};
+    QColor m_tertiary {"#b7a39d"};
     QColor m_border {"#918986"};
     QColor m_shadow {"#000000"};
     QString m_mode {"dark"};

@@ -43,7 +43,7 @@ Item {
     readonly property color neutralGlass: mix(theme.surfaceHigh, theme.background, 0.54)
     readonly property color tintedGlass: mix(neutralGlass, accent, 0.018)
     readonly property color shellFill: theme.alpha(neutralGlass, 0.72)
-    readonly property color shellStroke: theme.alpha(theme.foreground, 0.105)
+    readonly property color shellStroke: theme.alpha(theme.foreground, 0.23)
     readonly property color shellHighlight: theme.alpha(theme.foreground, 0.115)
     readonly property color searchFill: theme.alpha(mix(theme.surfaceHigh, theme.background, 0.44), 0.31)
 
@@ -152,28 +152,7 @@ Item {
             }
         }
 
-        // Keep edge reflections safely inside the tangent points of the rounded
-        // shell so no one-pixel straight segment can poke into a curved corner.
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: 34
-            anchors.rightMargin: 34
-            anchors.top: parent.top
-            height: 1
-            color: root.shellHighlight
-        }
 
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: 32
-            anchors.rightMargin: 32
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 23
-            height: 1
-            color: theme.alpha(root.accent, 0.055)
-        }
     }
 
     MouseArea {
@@ -520,15 +499,9 @@ Item {
                     width: 34
                     height: 34
                     radius: 11
-                    color: pinHover.containsMouse
-                        ? (row.pinLatched
-                            ? theme.alpha(root.mix(root.accent, root.textSecondary, 0.24), 0.13)
-                            : theme.alpha(root.textSecondary, 0.045))
-                        : "transparent"
-                    border.width: pinHover.containsMouse ? 1 : 0
-                    border.color: row.pinLatched
-                        ? theme.alpha(root.accent, 0.26)
-                        : theme.alpha(theme.foreground, 0.075)
+                    // The 34px hit target stays; only the pin itself responds visually.
+                    color: "transparent"
+                    border.width: 0
                     opacity: row.revealPin
                         ? (root.clipboardState.mutating ? 0.48 : 1)
                         : 0
@@ -542,9 +515,12 @@ Item {
                         width: 17
                         height: 17
                         filled: row.pinLatched
-                        glyphColor: row.pinLatched
-                            ? theme.alpha(root.textPrimary, 1.0)
-                            : theme.alpha(root.textSecondary, pinHover.containsMouse ? 0.88 : 0.68)
+                        glyphColor: pinHover.containsMouse
+                            ? root.mix(root.textPrimary, root.accent, 0.42)
+                            : (row.pinLatched ? root.textPrimary : root.textSecondary)
+                        scale: pinHover.pressed ? 0.91 : (pinHover.containsMouse ? 1.10 : 1)
+                        Behavior on glyphColor { ColorAnimation { duration: 90 } }
+                        Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
                     }
 
                     MouseArea {

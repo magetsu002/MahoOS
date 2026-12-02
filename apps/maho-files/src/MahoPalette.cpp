@@ -35,6 +35,8 @@ QColor MahoPalette::surfaceElevated() const { return m_surfaceElevated; }
 QColor MahoPalette::foreground() const { return m_foreground; }
 QColor MahoPalette::muted() const { return m_muted; }
 QColor MahoPalette::accent() const { return m_accent; }
+QColor MahoPalette::secondary() const { return m_secondary; }
+QColor MahoPalette::tertiary() const { return m_tertiary; }
 QColor MahoPalette::border() const { return m_border; }
 QColor MahoPalette::shadow() const { return m_shadow; }
 QString MahoPalette::mode() const { return m_mode; }
@@ -66,6 +68,10 @@ void MahoPalette::reload()
         QStringLiteral("foreground_muted"), QStringLiteral("muted"), m_muted);
     const QColor nextAccent = readColor(semantic, colors,
         QStringLiteral("accent"), QStringLiteral("primary"), m_accent);
+    const QColor nextSecondary = readColor(semantic, colors,
+        QStringLiteral("secondary"), QStringLiteral("secondary"), nextAccent);
+    const QColor nextTertiary = readColor(semantic, colors,
+        QStringLiteral("tertiary"), QStringLiteral("tertiary"), nextAccent);
     const QColor nextBorder = readColor(semantic, colors,
         QStringLiteral("border"), QStringLiteral("outline"), m_border);
     const QColor nextShadow = readColor(semantic, colors,
@@ -78,6 +84,8 @@ void MahoPalette::reload()
         && nextForeground == m_foreground
         && nextMuted == m_muted
         && nextAccent == m_accent
+        && nextSecondary == m_secondary
+        && nextTertiary == m_tertiary
         && nextBorder == m_border
         && nextShadow == m_shadow
         && nextMode == m_mode) {
@@ -90,6 +98,8 @@ void MahoPalette::reload()
     m_foreground = nextForeground;
     m_muted = nextMuted;
     m_accent = nextAccent;
+    m_secondary = nextSecondary;
+    m_tertiary = nextTertiary;
     m_border = nextBorder;
     m_shadow = nextShadow;
     m_mode = nextMode;

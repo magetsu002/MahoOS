@@ -47,10 +47,12 @@ Scope {
     property color muted: palette("muted", "#c9c0bd")
     property color outline: palette("outline", "#918986")
     property color primary: palette("primary", "#b7a39d")
+    property color secondary: palette("secondary", primary)
+    property color tertiary: palette("tertiary", primary)
 
     readonly property color accent: stableAccent(primary)
     readonly property color textPrimary: foreground
-    readonly property color textSecondary: alpha(muted, 0.78)
+    readonly property color textSecondary: alpha(muted, 0.93)
 
     // Shared Maho material grammar. The shell is intentionally translucent so
     // Hyprland's scoped layer blur becomes part of the material, while inner
@@ -58,8 +60,8 @@ Scope {
     readonly property color insetColor: mix(surfaceHigh, background, 0.36)
     readonly property color familyShell: mix(surfaceHigh, background, 0.54)
 
-    readonly property color shellFill: alpha(familyShell, 0.78)
-    readonly property color shellRim: alpha(foreground, 0.095)
+    readonly property color shellFill: alpha(familyShell, 0.66)
+    readonly property color shellRim: alpha(foreground, 0.23)
     readonly property color shellTopSpecular: alpha(foreground, 0.040)
     readonly property color shellAccentWash: alpha(accent, 0.030)
     readonly property color shellBottomShade: alpha(accent, 0.030)
@@ -75,22 +77,22 @@ Scope {
     readonly property color controlInnerRim: alpha(foreground, 0.025)
     readonly property color controlGlyph: alpha(foreground, 0.90)
 
-    readonly property color searchFill: alpha(mix(surfaceHigh, background, 0.62), 0.42)
-    readonly property color searchFocusedFill: alpha(mix(surfaceHigh, accent, 0.055), 0.50)
-    readonly property color searchRim: alpha(foreground, 0.055)
-    readonly property color searchFocusRim: alpha(accent, 0.14)
+    readonly property color searchFill: alpha(mix(background, surfaceHigh, 0.25), 0.34)
+    readonly property color searchFocusedFill: alpha(mix(background, surfaceHigh, 0.22), 0.48)
+    readonly property color searchRim: alpha(foreground, 0.10)
+    readonly property color searchFocusRim: alpha(foreground, 0.18)
     readonly property color searchSpecular: alpha(foreground, 0.026)
     readonly property color searchSpecularFocus: alpha(mix(foreground, accent, 0.10), 0.040)
     readonly property color searchGlyph: alpha(foreground, 0.72)
 
-    readonly property color segmentFill: alpha(mix(surfaceHigh, background, 0.64), 0.38)
+    readonly property color segmentFill: alpha(mix(surfaceHigh, background, 0.64), 0.75)
     readonly property color segmentRim: alpha(foreground, 0.050)
     readonly property color selectedSegment: alpha(mix(surfaceHigh, accent, 0.10), 0.52)
     readonly property color selectedSegmentTop: alpha(mix(foreground, accent, 0.10), 0.045)
     readonly property color selectedSegmentBottom: alpha(mix(surfaceHigh, accent, 0.10), 0.52)
     readonly property color selectedSegmentRim: alpha(accent, 0.11)
 
-    readonly property color resultsFill: alpha(mix(surfaceHigh, background, 0.64), 0.42)
+    readonly property color resultsFill: alpha(mix(surfaceHigh, background, 0.64), 0.88)
     readonly property color resultsRim: alpha(foreground, 0.050)
     readonly property color resultsSpecular: alpha(foreground, 0.024)
 

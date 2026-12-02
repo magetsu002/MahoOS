@@ -32,6 +32,14 @@ require_text "$MODEL_H" 'bool eventFilter(QObject *watched, QEvent *event) overr
     'file drag initiation is not integrated with the native Qt event path'
 require_text "$MODEL_CPP" '#include <QDrag>' \
     'native Qt drag object is missing'
+require_text "$MODEL_CPP" 'drag.setPixmap(preview)' \
+    'native file drag has no visible file preview attached to the cursor'
+require_text "$MODEL_CPP" 'drag.setHotSpot(QPoint(24, 24))' \
+    'native drag preview has no stable cursor hotspot'
+require_text "$MODEL_CPP" 'QStringLiteral("%1 items").arg(rows.size())' \
+    'multi-selection drag preview has no item-count cue'
+require_text "$MODEL_CPP" 'QIcon::fromTheme(' \
+    'native drag preview does not carry the dragged file icon'
 require_text "$MODEL_CPP" 'mime->setUrls(urls);' \
     'drag payload does not export a standards-aware URL list'
 require_text "$MODEL_CPP" 'm_selectedRows.size() > 1 && m_selectedRows.contains(row)' \
@@ -87,8 +95,8 @@ require_text "$QML" 'propagateComposedEvents: false' \
     'marquee release can leak a click into a file and collapse the persistent selection'
 require_text "$QML" 'directoryModel.setSelectedRows(selectedIndexes.slice())' \
     'M1 marquee selection is not committed when the button is released'
-require_text "$QML" 'selectedIndexes.length > 1 && isSelected(index)' \
-    'clicking a selected group member collapses the group before native multi-drag'
+require_text "$MODEL_CPP" 'm_selectedRows.size() > 1 && m_selectedRows.contains(row)' \
+    'native drag does not preserve the selected group'
 require_text "$QML" 'rowsInsideSelectionRect' \
     'marquee selection does not resolve intersecting file delegates'
 require_text "$QML" 'root.selectClicked(fileDelegate.index, mouse.modifiers)' \
@@ -116,7 +124,7 @@ require_text "$MODEL_CPP" 'if (name.startsWith(needle))' \
     'filename-prefix ranking is missing'
 require_text "$MODEL_CPP" 'if (localPath.contains(needle))' \
     'search cannot recover files by containing path'
-require_text "$MODEL_CPP" 'return QStringLiteral("%1  —  %2").arg(item.text(), relativeParent);' \
+require_text "$MODEL_CPP" '{ParentPathRole, "parentPath"}' \
     'recursive results do not expose their containing location'
 require_text "$MODEL_CPP" 'Searching %1 and subfolders…' \
     'search scope is not surfaced to the user'
@@ -132,6 +140,10 @@ echo '=== native drag-in contract ==='
 require_text "$MODEL_H" 'dropUrls(const QVariantList &values' \
     'native inbound file drop API is missing'
 require_text "$MODEL_H" 'canDropUrlsTo(const QVariantList &values, const QUrl &destination)'     'drop destinations cannot be validated independently'
+require_text "$MODEL_H" 'preferredDropAction('     'target-side drop action policy is missing'
+require_text "$MODEL_CPP" 'kInternalDragMimeType'     'internal drag identity is not carried in MIME data'
+require_text "$MODEL_CPP" 'sourceDevice != destinationDevice'     'cross-filesystem drag does not default to copy at the target'
+require_text "$MODEL_CPP" '!internalDrag'     'external drag does not default to copy at the target'
 require_text "$MODEL_CPP" 'KIO::copy(urls, destination'     'inbound drop copy is not delegated to KIO for the real target folder'
 require_text "$MODEL_CPP" 'KIO::move(urls, destination'     'inbound drop move is not delegated to KIO for the real target folder'
 require_text "$QML" 'id: gridFolderDrop'     'grid folders are not native drop targets'

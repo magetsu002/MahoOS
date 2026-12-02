@@ -31,71 +31,27 @@ Item {
 
         Rectangle {
             width: parent.width
-            height: 112
+            height: 82
             radius: 20
             antialiasing: true
-            color: root.glassRaised
-            border.width: 1
+            color: "transparent"
+            border.width: 0
             border.color: root.glassStroke
 
-            Rectangle {
-                anchors.fill: parent
-                radius: parent.radius
-                antialiasing: true
-                gradient: Gradient {
-                    GradientStop { position: 0; color: chrome.theme.alpha(chrome.theme.foreground, 0.042) }
-                    GradientStop { position: 0.30; color: chrome.theme.alpha(chrome.accent, 0.040) }
-                    GradientStop { position: 0.72; color: "transparent" }
-                    GradientStop { position: 1; color: chrome.theme.alpha(chrome.accent, 0.018) }
-                }
-            }
 
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.leftMargin: 22
-                anchors.rightMargin: 22
-                anchors.top: parent.top
-                height: 1
-                radius: 1
-                antialiasing: true
-                color: root.glassHighlight
-            }
 
-            Rectangle {
+            MahoWifiGlyph {
                 anchors.left: parent.left
-                anchors.leftMargin: 18
+                anchors.leftMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
-                width: 66
-                height: 66
-                radius: 22
-                antialiasing: true
-                color: chrome.theme.alpha(chrome.mix(chrome.theme.surfaceHigh, chrome.accent, 0.12), 0.47)
-                border.width: 1
-                border.color: chrome.theme.alpha(chrome.accent, 0.075)
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: parent.radius
-                    antialiasing: true
-                    gradient: Gradient {
-                        GradientStop { position: 0; color: chrome.theme.alpha(chrome.theme.foreground, 0.045) }
-                        GradientStop { position: 0.58; color: "transparent" }
-                        GradientStop { position: 1; color: chrome.theme.alpha(chrome.accent, 0.036) }
-                    }
-                }
-
-                MahoWifiGlyph {
-                    anchors.centerIn: parent
-                    width: 32
-                    height: 32
-                    glyphColor: chrome.theme.alpha(chrome.accent, 0.92)
-                }
+                width: 34
+                height: 34
+                glyphColor: chrome.accent
             }
 
             Column {
                 anchors.left: parent.left
-                anchors.leftMargin: 104
+                anchors.leftMargin: 60
                 anchors.right: parent.right
                 anchors.rightMargin: 18
                 anchors.verticalCenter: parent.verticalCenter
@@ -107,58 +63,34 @@ Item {
                     color: chrome.textPrimary
                     elide: Text.ElideRight
                     font.family: "Inter"
-                    font.pixelSize: 17
+                    font.pixelSize: 19
                     font.weight: Font.DemiBold
                 }
 
                 Text {
-                    text: "Connected"
-                    color: chrome.theme.alpha(chrome.accent, 0.86)
-                    font.family: "Inter"
-                    font.pixelSize: 10
-                    font.weight: Font.DemiBold
-                }
-
-                Text {
-                    text: String(root.network.quality || "")
-                    color: chrome.theme.alpha(chrome.textSecondary, 0.68)
+                    width: parent.width
+                    text: root.network.quality
+                        ? "Connected, " + String(root.network.quality)
+                        : "Connected"
+                    color: chrome.theme.alpha(chrome.accent, 0.78)
+                    elide: Text.ElideRight
                     font.family: "Inter"
                     font.pixelSize: 11
+                    font.weight: Font.Medium
                 }
             }
         }
 
         Rectangle {
             width: parent.width
-            height: 190
+            height: 170
             radius: 19
             antialiasing: true
-            color: root.glassLow
-            border.width: 1
+            color: "transparent"
+            border.width: 0
             border.color: root.glassStroke
 
-            Rectangle {
-                anchors.fill: parent
-                radius: parent.radius
-                antialiasing: true
-                gradient: Gradient {
-                    GradientStop { position: 0; color: chrome.theme.alpha(chrome.theme.foreground, 0.020) }
-                    GradientStop { position: 0.60; color: "transparent" }
-                    GradientStop { position: 1; color: chrome.theme.alpha(chrome.theme.background, 0.080) }
-                }
-            }
 
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.leftMargin: 22
-                anchors.rightMargin: 22
-                anchors.top: parent.top
-                height: 1
-                radius: 1
-                antialiasing: true
-                color: root.glassHighlight
-            }
 
             Column {
                 anchors.fill: parent
@@ -180,15 +112,15 @@ Item {
                         required property var modelData
                         required property int index
                         width: parent.width
-                        height: 37.6
+                        height: 33.6
 
                         Text {
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
                             text: modelData[0]
-                            color: chrome.theme.alpha(chrome.textSecondary, 0.70)
+                            color: chrome.textSecondary
                             font.family: "Inter"
-                            font.pixelSize: 10
+                            font.pixelSize: 12
                         }
 
                         Text {
@@ -200,7 +132,7 @@ Item {
                             text: modelData[1]
                             color: chrome.theme.alpha(chrome.textPrimary, 0.90)
                             font.family: "Inter"
-                            font.pixelSize: 10
+                            font.pixelSize: 12
                             font.weight: Font.Medium
                         }
 
@@ -219,171 +151,25 @@ Item {
             }
         }
 
-        Rectangle {
+        Row {
             width: parent.width
-            height: 50
-            radius: 17
-            antialiasing: true
-            scale: reconnectHover.pressed ? 0.995 : 1
-            color: root.glassInteractive
-            border.width: 1
-            border.color: root.glassStroke
-            opacity: root.wifi.busy || !root.wifi.currentNetwork ? 0.50 : 1
-
-            Behavior on scale { NumberAnimation { duration: 115; easing.type: Easing.OutCubic } }
-
-            Rectangle {
-                anchors.fill: parent
-                radius: parent.radius
-                antialiasing: true
-                gradient: Gradient {
-                    GradientStop { position: 0; color: chrome.theme.alpha(chrome.theme.foreground, 0.018) }
-                    GradientStop { position: 0.66; color: "transparent" }
-                    GradientStop { position: 1; color: chrome.theme.alpha(chrome.theme.background, 0.030) }
-                }
-            }
-
-            Rectangle {
-                id: reconnectHoverPlane
-                anchors.fill: parent
-                radius: parent.radius
-                antialiasing: true
-                color: chrome.theme.alpha(chrome.accent, 0.065)
-                opacity: reconnectHover.containsMouse || reconnectHover.activeFocus ? 1 : 0
-
-                Behavior on opacity {
-                    NumberAnimation { duration: 130; easing.type: Easing.OutCubic }
-                }
-            }
-
-            Rectangle {
-                anchors.left: parent.left
-                anchors.leftMargin: 13
-                anchors.verticalCenter: parent.verticalCenter
-                width: 30
-                height: 30
-                radius: 11
-                antialiasing: true
-                color: chrome.theme.alpha(chrome.mix(chrome.theme.surfaceHigh, chrome.accent, 0.06), 0.34)
-                border.width: 1
-                border.color: chrome.theme.alpha(chrome.theme.foreground, 0.035)
-
-                Text {
-                    anchors.centerIn: parent
-                    anchors.verticalCenterOffset: -1
-                    text: "󰑐"
-                    color: chrome.theme.alpha(chrome.textSecondary, 0.80)
-                    font.family: "JetBrainsMono Nerd Font"
-                    font.pixelSize: 15
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    renderType: Text.NativeRendering
-                }
-            }
-
-            Text {
-                anchors.left: parent.left
-                anchors.leftMargin: 55
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.wifi.activeAction === "reconnect" ? "Reconnecting…" : "Reconnect"
-                color: chrome.textPrimary
-                font.family: "Inter"
-                font.pixelSize: 11
-                font.weight: Font.Medium
-            }
-
-            MouseArea {
-                id: reconnectHover
-                anchors.fill: parent
+            spacing: 10
+            MahoLinkButton {
+                width: (parent.width - 10) / 2
+                height: 42
+                chrome: root.chrome
+                label: root.wifi.activeAction === "reconnect" ? "Reconnecting…" : "Reconnect"
                 enabled: !root.wifi.busy && root.wifi.currentNetwork !== null
-                hoverEnabled: true
-                activeFocusOnTab: true
-                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                 onClicked: root.wifi.reconnect()
-                Keys.onReturnPressed: root.wifi.reconnect()
-                Keys.onSpacePressed: root.wifi.reconnect()
             }
-        }
-
-        Rectangle {
-            width: parent.width
-            height: 50
-            radius: 17
-            antialiasing: true
-            scale: disconnectHover.pressed ? 0.995 : 1
-            color: root.glassInteractive
-            border.width: 1
-            border.color: root.glassStroke
-            opacity: root.wifi.busy ? 0.50 : 1
-
-            Behavior on scale { NumberAnimation { duration: 115; easing.type: Easing.OutCubic } }
-
-            Rectangle {
-                anchors.fill: parent
-                radius: parent.radius
-                antialiasing: true
-                gradient: Gradient {
-                    GradientStop { position: 0; color: chrome.theme.alpha(chrome.theme.foreground, 0.018) }
-                    GradientStop { position: 0.66; color: "transparent" }
-                    GradientStop { position: 1; color: chrome.theme.alpha(chrome.theme.background, 0.030) }
-                }
-            }
-
-            Rectangle {
-                id: disconnectHoverPlane
-                anchors.fill: parent
-                radius: parent.radius
-                antialiasing: true
-                color: chrome.theme.alpha(chrome.accent, 0.065)
-                opacity: disconnectHover.containsMouse || disconnectHover.activeFocus ? 1 : 0
-
-                Behavior on opacity {
-                    NumberAnimation { duration: 130; easing.type: Easing.OutCubic }
-                }
-            }
-
-            Rectangle {
-                anchors.left: parent.left
-                anchors.leftMargin: 13
-                anchors.verticalCenter: parent.verticalCenter
-                width: 30
-                height: 30
-                radius: 11
-                antialiasing: true
-                color: chrome.theme.alpha(chrome.mix(chrome.theme.surfaceHigh, chrome.accent, 0.06), 0.34)
-                border.width: 1
-                border.color: chrome.theme.alpha(chrome.theme.foreground, 0.035)
-
-                MahoWifiGlyph {
-                    anchors.centerIn: parent
-                    width: 17
-                    height: 17
-                    disabled: true
-                    glyphColor: chrome.theme.alpha(chrome.textSecondary, 0.80)
-                }
-            }
-
-            Text {
-                anchors.left: parent.left
-                anchors.leftMargin: 55
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.wifi.activeAction === "disconnect" ? "Disconnecting…" : "Disconnect"
-                color: chrome.textPrimary
-                font.family: "Inter"
-                font.pixelSize: 11
-                font.weight: Font.Medium
-            }
-
-            MouseArea {
-                id: disconnectHover
-                anchors.fill: parent
+            MahoLinkButton {
+                width: (parent.width - 10) / 2
+                height: 42
+                chrome: root.chrome
+                label: root.wifi.activeAction === "disconnect" ? "Disconnecting…" : "Disconnect"
+                destructive: true
                 enabled: !root.wifi.busy
-                hoverEnabled: true
-                activeFocusOnTab: true
-                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                 onClicked: root.wifi.disconnect()
-                Keys.onReturnPressed: root.wifi.disconnect()
-                Keys.onSpacePressed: root.wifi.disconnect()
             }
         }
     }

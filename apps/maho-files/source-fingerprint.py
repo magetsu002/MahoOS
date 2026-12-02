@@ -13,6 +13,7 @@ SOURCE_FILES = (
     "CMakeLists.txt",
     "source-fingerprint.py",
     "qml/Main.qml",
+    "qml/MahoScrollBar.qml",
     "src/main.cpp",
     "src/MahoDirectoryModel.cpp",
     "src/MahoDirectoryModel.h",

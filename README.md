@@ -12,9 +12,30 @@ MahoOS is a Pre-V1 Arch-based operating system and desktop platform built around
 
 **Pre-V1:** active development. Interfaces and guarantees may still change before V1.
 
+## Desktop
+
+MahoShell uses a shared wallpaper-derived material language across Dock, Launcher, Link, Notify, Clipboard, and Files. The current desktop includes edge-attached connectivity and notification surfaces, a top-edge launcher, and a translucent dock.
+
+Maho Files is a native Qt Quick file manager with KIO operations and GIO/XDG application associations. Tabs retain searches and scroll positions; local sessions can be restored. It includes recursive search, bookmarks, split browsing, drag-and-drop, native conflict dialogs, and previewed batch renaming.
+
+This is a Pre-V1 implementation, not a claim that every workflow or hardware configuration is certified. For verification boundaries, see [Desktop and platform architecture](docs/architecture/desktop-platform.md).
+
 ## Preview
 
-<details open>
+<p align="center">
+  <a href="docs/assets/preview/maho-files.png">
+    <img src="docs/assets/preview/maho-files.png" alt="Current Maho Files with folders and file-type icons in a synthetic home directory" width="100%">
+  </a>
+</p>
+
+<p align="center"><sub>Current native Files UI, rendered offscreen using synthetic files and a demonstration palette. Compositor blur is not represented in this capture.</sub></p>
+
+### Earlier desktop captures
+
+The remaining images document earlier visual builds; they are retained as historical previews until current compositor screenshots can be captured in an isolated session.
+
+
+<details>
 <summary><strong>Maho Lock / SDDM</strong></summary>
 <br>
 <p align="center">
@@ -74,16 +95,7 @@ MahoOS is a Pre-V1 Arch-based operating system and desktop platform built around
 <p align="center"><sub>NetworkManager owns networking state. BlueZ owns Bluetooth state.</sub></p>
 </details>
 
-<details>
-<summary><strong>Maho Files</strong> — native Qt/KIO file management</summary>
-<br>
-<p align="center">
-  <a href="docs/assets/preview/maho-files.png">
-    <img src="docs/assets/preview/maho-files.png" alt="Maho Files" width="100%">
-  </a>
-</p>
-<p align="center"><sub>Places, devices, search, context actions, and filesystem operations.</sub></p>
-</details>
+
 
 <details>
 <summary><strong>Maho Notify</strong> — held delivery, Adaptive Focus, and notification history</summary>

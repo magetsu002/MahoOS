@@ -14,6 +14,8 @@ ShellRoot {
     // Link deliberately owns no compositor blur surface. Hyprland blur
     // left a rounded stale-damage footprint after dismissal on both Wi-Fi and
     // Bluetooth. The material is fully rendered in QML instead.
+    // Session-local warm instance: no cold QML load on each shortcut.
+    readonly property bool warmResident: true
     property bool presented: false
     property bool overlayOpen: false
     property bool dragging: false
@@ -32,9 +34,22 @@ ShellRoot {
     property real requestedPlacementY: -1
     readonly property real surfaceMarginX: 24
     readonly property real surfaceMarginY: 20
+    readonly property int screenWidth: materialOverlay.screen ? materialOverlay.screen.width : 0
+    readonly property int screenHeight: materialOverlay.screen ? materialOverlay.screen.height : 0
+    readonly property int pocketWing: 44
+    readonly property int pocketHeight: Math.min(652 + pocketWing * 2, Math.max(1, screenHeight))
+    readonly property int pocketTop: Math.max(0, Math.round((screenHeight - pocketHeight) / 2))
     readonly property bool bootstrapGeometryReady:
-        materialOverlay.width >= linkSurface.width + (surfaceMarginX * 2)
-        && materialOverlay.height >= linkSurface.height + (surfaceMarginY * 2)
+        screenWidth > 0 && screenHeight > 0 &&
+        materialOverlay.width === linkSurface.width && materialOverlay.height === pocketHeight
+    onBootstrapGeometryReadyChanged: {
+        if (bootstrapGeometryReady && presented) {
+            if (placementLoadPending)
+                Qt.callLater(root.resumePendingPlacementLoad)
+            else
+                Qt.callLater(root.revealSurfaceWhenReady)
+        }
+    }
     property string activeMode:
         String(Quickshell.env("MAHO_LINK_MODE")) === "bluetooth" ? "bluetooth" : "wifi"
 
@@ -91,22 +106,9 @@ ShellRoot {
     }
 
     function applyPlacement() {
-        const maxX = maximumSurfaceX()
-        const maxY = maximumSurfaceY()
-
-        if (placementValid) {
-            linkSurface.x = clamp(requestedPlacementX, surfaceMarginX, maxX)
-            linkSurface.y = clamp(requestedPlacementY, surfaceMarginY, maxY)
-        } else {
-            linkSurface.x = clamp(
-                surfaceX(materialOverlay.width, linkSurface.width, surfaceMarginX),
-                surfaceMarginX,
-                maxX
-            )
-            linkSurface.y = clamp(20, surfaceMarginY, maxY)
-        }
+        linkSurface.x = 0
+        linkSurface.y = Math.max(0, Math.round((pocketHeight - linkSurface.height) / 2))
         placementApplied = true
-        reportAppliedGeometry()
     }
 
     function commitLaunchPlacement() {
@@ -145,26 +147,10 @@ ShellRoot {
         placementReady = false
         placementValid = false
         placementApplied = false
-        if (!bootstrapGeometryReady) {
-            placementLoadPending = true
-            return
-        }
-        placementLoadPending = false
-        placementLoad.command = [
-            "python3", positionHelperPath, "load",
-            "--path", linkPlacementPath,
-            "--legacy", legacyProductPlacementPath,
-            "--legacy", legacyShellPlacementPath,
-            "--mode", activeMode,
-            "--monitor", monitorName(),
-            "--monitor-width", String(materialOverlay.width),
-            "--monitor-height", String(materialOverlay.height),
-            "--surface-width", String(linkSurface.width),
-            "--surface-height", String(linkSurface.height),
-            "--margin-x", String(surfaceMarginX),
-            "--margin-y", String(surfaceMarginY)
-        ]
-        placementLoad.running = true
+        placementLoadPending = !bootstrapGeometryReady
+        if (placementLoadPending) return
+        placementReady = true
+        Qt.callLater(root.revealSurfaceWhenReady)
     }
 
     function resumePendingPlacementLoad() {
@@ -255,7 +241,7 @@ ShellRoot {
     }
 
     function revealSurfaceWhenReady() {
-        if (!presented || !placementReady || linkSurface.shown)
+        if (!presented || closeTimer.running || closeAfterPlacementSave || !placementReady || !bootstrapGeometryReady || linkSurface.shown)
             return
         if (activeMode === "wifi" && !wifi.statusReady)
             return
@@ -272,7 +258,7 @@ ShellRoot {
     }
 
     function finishLaunchReveal() {
-        if (!presented || !placementApplied || linkSurface.shown)
+        if (!presented || closeTimer.running || closeAfterPlacementSave || !placementApplied || linkSurface.shown)
             return
         linkSurface.x = launchPlacementX
         linkSurface.y = launchPlacementY
@@ -295,6 +281,25 @@ ShellRoot {
             return true
         }
         const modeChanged = requestedMode !== activeMode
+        if (overlayOpen && linkSurface.shown && modeChanged) {
+            if (activeMode === "bluetooth" && linkSurface.page === "pairing"
+                && bluetooth.pairingActive && linkSurface.selectedBluetoothDevice)
+                bluetooth.cancelPairing(linkSurface.selectedBluetoothDevice)
+            if (activeMode === "wifi") {
+                wifi.cancelPendingConnection()
+                linkSurface.clearWifiInteraction()
+            }
+            linkSurface.page = "main"
+            linkSurface.selectedNetwork = null
+            linkSurface.selectedBluetoothDevice = null
+            activeMode = requestedMode
+            if (activeMode === "wifi") wifi.refresh()
+            else bluetooth.refresh()
+            linkSurface.forceActiveFocus()
+            return true
+        }
+        if (modeChanged)
+            overlayOpen = false
 
         // Hide the old geometry before switching section. Bluetooth is taller
         // than compact Wi-Fi, so switching section while visible can paint a
@@ -317,6 +322,11 @@ ShellRoot {
         } else {
             // Do not paint default/offline placeholders as truth. Status is a
             // fast NetworkManager query; nearby-network discovery is independent.
+            // A recent authoritative observation can reveal immediately.
+            // Refresh asynchronously after committing the launch geometry.
+            const age = Date.now() - wifi.lastObservationAtMs
+            if (wifi.statusReady && wifi.snapshotReady && age >= 0 && age <= 10000)
+                revealSurfaceWhenReady()
             wifi.refresh()
             revealSurfaceWhenReady()
         }
@@ -373,6 +383,16 @@ ShellRoot {
             return true
         }
 
+        function pocketGeometry(): string {
+            const pocket = true
+            return JSON.stringify({mode:root.activeMode,
+                x:linkSurface.x + (pocket ? root.screenWidth - materialOverlay.width : 0),
+                y:linkSurface.y + (pocket ? root.pocketTop : 0),
+                width:linkSurface.width, height:linkSurface.height, screenWidth:root.screenWidth,
+                screenHeight:root.screenHeight, carrierWidth:materialOverlay.width,
+                carrierHeight:materialOverlay.height, progress:linkSurface.revealProgress, open:root.overlayOpen})
+        }
+
         function runtimeIdentity(): string { return root.runtimeIdentity }
 
         function retire(nextIdentity: string): bool {
@@ -398,7 +418,10 @@ ShellRoot {
         onActivated: root.closeOverlay()
     }
 
-    Component.onCompleted: openDelay.restart()
+    Component.onCompleted: {
+        if (Quickshell.env("MAHO_LINK_START_HIDDEN") !== "1")
+            openDelay.restart()
+    }
 
     Timer {
         id: retireTimer
@@ -416,7 +439,11 @@ ShellRoot {
         id: launchPlacementUnlock
         interval: 320
         repeat: false
-        onTriggered: root.launchPlacementLocked = false
+        onTriggered: {
+            root.launchPlacementLocked = false
+            if (root.overlayOpen)
+                root.applyPlacement()
+        }
     }
 
     Timer {
@@ -424,10 +451,10 @@ ShellRoot {
         // Keep the mapped surface alive just long enough for the restrained
         // material fade to finish. Pointer masks are removed immediately by
         // overlayOpen=false, so this does not leave an invisible hit target.
-        interval: 120
+        interval: 265
         onTriggered: {
             root.presented = false
-            idleRetireTimer.restart()
+            if (!root.warmResident) idleRetireTimer.restart()
         }
     }
 
@@ -513,10 +540,15 @@ ShellRoot {
 
         anchors {
             top: true
-            bottom: true
-            left: true
+            bottom: false
+            left: false
             right: true
         }
+        margins {
+            top: root.pocketTop
+        }
+        implicitWidth: linkSurface.width
+        implicitHeight: root.pocketHeight
 
         color: "transparent"
         aboveWindows: true
@@ -526,7 +558,7 @@ ShellRoot {
         // authority and makes the child card transparent, but never remaps this
         // layer surface. This eliminates compositor default-origin reopen frames.
         visible: true
-        mask: Region { item: root.overlayOpen ? linkSurface : null }
+        mask: Region { item: root.overlayOpen ? pocketHitRegion : null }
 
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "maho-link"
@@ -537,14 +569,27 @@ ShellRoot {
         onWidthChanged: {
             if (root.placementLoadPending)
                 Qt.callLater(root.resumePendingPlacementLoad)
+            else if (root.presented && !root.overlayOpen)
+                Qt.callLater(root.revealSurfaceWhenReady)
             if (root.overlayOpen && !root.dragging && !root.launchPlacementLocked)
                 Qt.callLater(root.applyPlacement)
         }
         onHeightChanged: {
             if (root.placementLoadPending)
                 Qt.callLater(root.resumePendingPlacementLoad)
+            else if (root.presented && !root.overlayOpen)
+                Qt.callLater(root.revealSurfaceWhenReady)
             if (root.overlayOpen && !root.dragging && !root.launchPlacementLocked)
                 Qt.callLater(root.applyPlacement)
+        }
+
+        // The compositor input mask must not inherit the animated transform.
+        Item {
+            id: pocketHitRegion
+            x: linkSurface.x
+            y: linkSurface.y
+            width: linkSurface.width
+            height: linkSurface.height
         }
 
         MahoLink {
@@ -556,14 +601,18 @@ ShellRoot {
             bluetooth: bluetooth
             // Size hidden Link from the already-mapped transparent bootstrap
             // surface, so materialOverlay itself never needs to map for geometry.
-            availableHeight: materialOverlay.height
+            availableHeight: Math.max(1, root.screenHeight - root.pocketWing * 2)
+            availableWidth: root.screenWidth
+            organicWing: root.pocketWing
             section: root.activeMode
             shown: false
             onHeightChanged: {
-                if (root.overlayOpen && !root.dragging && !root.launchPlacementLocked)
-                    Qt.callLater(root.applyPlacement)
+                if (root.overlayOpen)
+                    root.applyPlacement()
+
             }
             onCloseRequested: root.closeOverlay()
+            onSectionRequested: function(mode) { root.showMode(mode, false) }
         }
 
         // The title strip is deliberately the only drag target. It sits between
@@ -576,7 +625,7 @@ ShellRoot {
             y: linkSurface.y + 16
             width: Math.max(100, linkSurface.width - 220)
             height: 48
-            enabled: root.overlayOpen && linkSurface.shown && !root.launchPlacementLocked
+            enabled: false
             hoverEnabled: true
             preventStealing: true
             cursorShape: Qt.SizeAllCursor

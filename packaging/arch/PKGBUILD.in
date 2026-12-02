@@ -42,17 +42,21 @@ depends=(
   'qt6-5compat'
   'qt6-declarative'
   'kio'
+  'glib2'
   'libbpf'
 )
 makedepends=(
+  'pkgconf'
   'clang'
   'cmake'
   'ninja'
   'qt6-base'
   'qt6-declarative'
   'kio'
+  'glib2'
 )
 optdepends=(
+  'tumbler: shared freedesktop thumbnail generation for Maho Files'
   'matugen: wallpaper-derived Palette V2 generation backend'
   'linux-cachyos: MahoOS V1 preferred kernel'
   'linux-cachyos-lts: MahoOS V1 recovery kernel'

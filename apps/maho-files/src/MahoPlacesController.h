@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QPersistentModelIndex>
+#include <QUrl>
 
 class KFilePlacesModel;
 class MahoDirectoryModel;
@@ -21,6 +22,9 @@ public:
     QString errorString() const;
 
     Q_INVOKABLE void activate(int row);
+    Q_INVOKABLE void addBookmark(const QUrl &url);
+    Q_INVOKABLE bool canRemoveBookmark(const QUrl &url) const;
+    Q_INVOKABLE void removeBookmark(const QUrl &url);
     Q_INVOKABLE bool canEject(int row) const;
     Q_INVOKABLE bool canTeardown(int row) const;
     Q_INVOKABLE void eject(int row);
@@ -38,6 +42,8 @@ private:
     KFilePlacesModel *m_placesModel = nullptr;
     MahoDirectoryModel *m_directoryModel = nullptr;
     QPersistentModelIndex m_pendingSetup;
-    int m_busyRow = -1;
+    QPersistentModelIndex m_busyIndex;
+    QUrl m_deviceUrl;
+    bool m_openAfterSetup = false;
     QString m_errorString;
 };

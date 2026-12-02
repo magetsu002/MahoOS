@@ -10,11 +10,15 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import socket
 import sys
 import tempfile
 import time
 from pathlib import Path
 from typing import Any
+
+from audio import EventAudio
 
 
 VERSION = 5
@@ -248,6 +252,8 @@ def normalize_status(raw: Any, *, active: bool | None = None) -> dict[str, Any]:
         "dnd": bool(raw.get("dnd", False)),
         "active": active_value,
         "pid": os.getppid() if active_value else 0,
+        "quiet": bool(raw.get("quiet", raw.get("dnd", False))),
+        "updated_at": time.time(),
     }
 
 
@@ -277,6 +283,8 @@ def respond(payload: dict[str, Any]) -> None:
 
 def serve() -> int:
     last_status = normalize_status({}, active=False)
+    audio = EventAudio(state_dir(), _atomic_json)
+    last_audio = None
     try:
         for line in sys.stdin:
             try:
@@ -288,8 +296,14 @@ def serve() -> int:
                     saved = save_state(request.get("state", {}))
                     respond({"ok": True, "op": "saved", "meta": metadata(saved)})
                 elif operation == "publish_status":
+                    desired = request.get("status", {})
+                    quiet = bool(desired.get("quiet", desired.get("dnd", False)))
+                    try:
+                        last_audio = audio.reconcile(quiet)
+                    except Exception:
+                        last_audio = {'ok': False, 'quiet': quiet, 'scope': 'system-event-role'}
                     last_status = publish_status(request.get("status", {}), active=True)
-                    respond({"ok": True, "op": "status_published"})
+                    respond({"ok": True, "op": "status_published", "audio": last_audio, "vesktop": vesktop_audio_status()})
                 elif operation == "set_dnd":
                     state = load_state()
                     state["dnd"] = bool(request.get("enabled", False))
@@ -306,10 +320,38 @@ def serve() -> int:
                 respond({"ok": False, "error": "state operation failed"})
     finally:
         try:
+            audio.reconcile(False)
+        except (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError):
+            pass  # Durable lease is recovered on the next start.
+        try:
             publish_status(last_status, active=False)
         except OSError:
             pass
     return 0
+
+
+def vesktop_audio_status():
+    path = Path(os.environ.get('XDG_RUNTIME_DIR', f'/run/user/{os.getuid()}')) / 'maho/vesktop-notify-status.json'
+    try:
+        value = json.loads(path.read_text())
+        age = time.time() - float(value['updated_at'])
+        pid = int(value['pid'])
+        if value.get('version') == 1 and 0 <= age < 6 and pid > 0:
+            os.kill(pid, 0)
+            return {'ready': bool(value.get('installed')), 'quiet': bool(value.get('quiet')), 'running': True}
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
+    control = Path(os.environ.get('XDG_RUNTIME_DIR', f'/run/user/{os.getuid()}')) / 'maho-vesktop-control.sock'
+    try:
+        with socket.socket(socket.AF_UNIX) as client:
+            client.settimeout(.2)
+            client.connect(str(control))
+            client.sendall(b'{"action":"notify-state"}')
+            client.shutdown(socket.SHUT_WR)
+            client.recv(4096)
+            return {'ready': False, 'quiet': False, 'running': True}
+    except OSError:
+        return {'ready': False, 'quiet': False, 'running': False}
 
 
 def self_test() -> int:
@@ -389,7 +431,7 @@ def self_test() -> int:
         assert safe_status["active"] is True
         assert safe_status["pid"] > 0
         persisted_status = json.loads(status_path().read_text(encoding="utf-8"))
-        assert set(persisted_status) == {"version", "unread_count", "dnd", "active", "pid"}
+        assert set(persisted_status) == {"version", "unread_count", "dnd", "active", "pid", "quiet", "updated_at"}
         assert (runtime_dir().stat().st_mode & 0o777) == 0o700
         assert (status_path().stat().st_mode & 0o777) == 0o600
 
@@ -419,6 +461,9 @@ def main(argv: list[str]) -> int:
         return serve()
     if command == "self-test":
         return self_test()
+    if command == "restore-audio":
+        EventAudio(state_dir(), _atomic_json).reconcile(False)
+        return 0
     if command == "status":
         respond(metadata(load_state()))
         return 0

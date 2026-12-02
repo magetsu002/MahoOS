@@ -50,6 +50,25 @@ except RuntimeError:
 else:
     raise AssertionError("patch mismatch did not fail closed")
 
+# Vesktop 1.7.2: preserve native shortcut and deep-link routing.
+handler = 'Y.app.on("second-instance",(l,d,c,f)=>{if(f?.runShortcut){let m=Jr(f.runShortcut);m&&To(m);return}if(f?.IS_DEV)return Y.app.quit();if(!U)return;let p=d.find(m=>m.startsWith("discord://"));p&&Mf(p),rt(U)})'
+owner = '$a=!0;hx=je.values["run-shortcut"];Y.app.requestSingleInstanceLock({IS_DEV:!1,runShortcut:hx})?hx?(console.error("Vesktop is not running, so --run-shortcut has no effect"),Y.app.exit(1)):jU():'
+updated = module.patch_main(handler + ";" + owner + "fallback")
+assert handler in updated
+assert 'Mf(q.url)' in updated
+assert 'runShortcut:hx' in updated
+assert '(globalThis.__mahoVesktopSetupControl(),jU())' in updated
+assert 'H.app' not in updated
+assert 'Mc(q.url)' not in updated
+for broken in (handler + ";" + owner + owner, owner, handler):
+    try:
+        module.patch_main(broken)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("unexpected 1.7.2 shape was accepted")
+print("PASS Vesktop 1.7.2 patch preserves native handler and rejects ambiguous shapes")
+
 recovered = module.patch_main(source)
 assert "__mahoVesktopSetupControl" in recovered
 print("PASS Vesktop guard recovers after a rejected runtime shape")

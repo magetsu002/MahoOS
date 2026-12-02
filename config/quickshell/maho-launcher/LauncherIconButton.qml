@@ -21,8 +21,8 @@ Rectangle {
     antialiasing: true
     color: pressed
         ? theme.controlPressed
-        : (hovered ? theme.controlHover : theme.controlFill)
-    border.width: 1
+        : (hovered ? theme.controlHover : "transparent")
+    border.width: 0
     border.color: emphasized ? theme.controlRimActive : theme.controlRim
     scale: pressed ? 0.972 : (hovered ? 1.014 : 1)
 
@@ -36,7 +36,7 @@ Rectangle {
         radius: root.radius - 1
         antialiasing: true
         color: "transparent"
-        border.width: 1
+        border.width: 0
         border.color: theme.controlInnerRim
         opacity: root.hovered ? 1 : 0.72
         Behavior on opacity { NumberAnimation { duration: 140 } }

@@ -45,11 +45,11 @@ PanelWindow {
     readonly property color shellMaterial:
         theme.mix(liftedNeutral, accent, 0.002)
     readonly property color shellFill:
-        theme.alpha(shellMaterial, brightBackdrop ? 0.32 : 0.29)
+        theme.alpha(shellMaterial, brightBackdrop ? 0.39 : 0.36)
     readonly property color shellFillRaised:
-        theme.alpha(theme.mix(shellMaterial, theme.semanticSurfaceElevated, 0.055), brightBackdrop ? 0.46 : 0.41)
+        theme.alpha(theme.mix(shellMaterial, theme.semanticSurfaceElevated, 0.055), brightBackdrop ? 0.63 : 0.59)
     readonly property color shellRim:
-        theme.alpha(theme.semanticForeground, brightBackdrop ? 0.24 : 0.26)
+        theme.alpha(theme.semanticForeground, 0.23)
     readonly property color shellOuterRim:
         theme.alpha(theme.semanticForeground, brightBackdrop ? 0.085 : 0.105)
     readonly property color shellInnerRim:
@@ -411,64 +411,22 @@ PanelWindow {
         height: root.previewHeight * root.previewProgress
         radius: 28
         antialiasing: true
-        color: root.shellFillRaised
-        border.width: 1
+        color: "transparent"
+        border.width: 0
         border.color: root.shellRim
         clip: true
         opacity: root.previewProgress
         transformOrigin: Item.Bottom
         scale: 0.985 + 0.015 * root.previewProgress
 
-        Rectangle {
+        MahoAmbientMaterial {
             anchors.fill: parent
-            radius: previewShell.radius
-            antialiasing: true
-            color: "transparent"
-            gradient: Gradient {
-                GradientStop { position: 0.00; color: root.theme.alpha(root.theme.semanticForeground, brightBackdrop ? 0.13 : 0.17) }
-                GradientStop { position: 0.14; color: root.theme.alpha(root.theme.semanticForeground, brightBackdrop ? 0.034 : 0.050) }
-                GradientStop { position: 0.34; color: root.theme.alpha(root.accent, 0.004) }
-                GradientStop { position: 0.66; color: "transparent" }
-                GradientStop { position: 1.00; color: root.theme.alpha(root.theme.semanticShadow, brightBackdrop ? 0.075 : 0.060) }
-            }
-        }
-
-        // Reflection is a full-shell layer with the exact parent radius.
-        // Qt Quick's clip is rectangular, so the layer must carry the radius
-        // itself to avoid square corner leaks without creating an inner cap.
-        Rectangle {
-            id: previewReflectionField
-            anchors.fill: parent
-            radius: previewShell.radius
-            antialiasing: true
-            color: "transparent"
-            gradient: Gradient {
-                GradientStop { position: 0.000; color: root.shellReflection }
-                GradientStop { position: 0.074; color: root.theme.alpha(root.theme.semanticForeground, brightBackdrop ? 0.026 : 0.040) }
-                GradientStop { position: 0.150; color: "transparent" }
-                GradientStop { position: 1.000; color: "transparent" }
-            }
-            opacity: 0.74
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: 1
-            radius: previewShell.radius - 1
-            color: "transparent"
-            border.width: 1
-            border.color: root.shellInnerRim
-        }
-
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: 32
-            anchors.rightMargin: 32
-            anchors.top: parent.top
-            height: 1
-            radius: 1
-            color: root.shellSpecular
+            cornerRadius: previewShell.radius
+            baseColor: root.shellFillRaised
+            rimColor: root.shellRim
+            warmColor: root.theme.secondary
+            coolColor: root.theme.tertiary
+            accentColor: root.accent
         }
 
         Rectangle {
@@ -663,31 +621,6 @@ PanelWindow {
     }
 
     Rectangle {
-        id: dockHalo
-        anchors.horizontalCenter: dockShell.horizontalCenter
-        anchors.verticalCenter: dockShell.verticalCenter
-        width: dockShell.width + 10
-        height: dockShell.height + 10
-        radius: dockShell.radius + 5
-        color: "transparent"
-        border.width: 1
-        border.color: root.shellOuterRim
-        opacity: 0.18 + 0.22 * root.dockRevealProgress
-    }
-
-    Rectangle {
-        id: dockDepth
-        anchors.horizontalCenter: dockShell.horizontalCenter
-        anchors.bottom: dockShell.bottom
-        anchors.bottomMargin: -3
-        width: dockShell.width + 6
-        height: dockShell.height + 5
-        radius: dockShell.radius + 3
-        color: root.theme.alpha(root.theme.semanticShadow, brightBackdrop ? 0.13 : 0.075)
-        opacity: 0.22 + 0.16 * root.dockRevealProgress
-    }
-
-    Rectangle {
         id: dockShell
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
@@ -695,90 +628,19 @@ PanelWindow {
         height: root.retractedHeight + (root.dockHeight - root.retractedHeight) * root.dockRevealProgress
         radius: 6 + 25 * root.dockRevealProgress
         antialiasing: true
-        color: root.previewOpen
-            ? root.theme.alpha(root.shellMaterial, root.brightBackdrop ? 0.37 : 0.34)
-            : root.shellFill
-        border.width: 1
-        border.color: root.shellRim
+        color: "transparent"
+        border.width: 0
         clip: true
 
-        Behavior on color { ColorAnimation { duration: 300; easing.type: Easing.OutCubic } }
-
-        Rectangle {
+        MahoAmbientMaterial {
             anchors.fill: parent
-            radius: dockShell.radius
-            antialiasing: true
-            color: "transparent"
-            gradient: Gradient {
-                GradientStop { position: 0.00; color: root.theme.alpha(root.theme.semanticForeground, brightBackdrop ? 0.145 : 0.190) }
-                GradientStop { position: 0.11; color: root.theme.alpha(root.theme.semanticForeground, brightBackdrop ? 0.038 : 0.055) }
-                GradientStop { position: 0.30; color: root.theme.alpha(root.accent, 0.003) }
-                GradientStop { position: 0.60; color: "transparent" }
-                GradientStop { position: 1.00; color: root.theme.alpha(root.theme.semanticShadow, brightBackdrop ? 0.065 : 0.055) }
-            }
-        }
-
-        Rectangle {
-            id: dockInnerWell
-            anchors.fill: parent
-            anchors.margins: 6
-            radius: Math.max(3, dockShell.radius - 6)
-            color: root.shellWell
-            border.width: 1
-            border.color: root.theme.alpha(root.theme.semanticForeground, brightBackdrop ? 0.012 : 0.018)
-            opacity: root.dockRevealProgress
-        }
-
-        // Full-shell reflection avoids both rectangular corner leakage and the
-        // rounded-ended highlight tube. The shell radius defines its silhouette.
-        Rectangle {
-            id: dockReflectionField
-            anchors.fill: parent
-            radius: dockShell.radius
-            antialiasing: true
-            color: "transparent"
-            gradient: Gradient {
-                GradientStop { position: 0.000; color: root.shellReflection }
-                GradientStop { position: 0.105; color: root.theme.alpha(root.theme.semanticForeground, brightBackdrop ? 0.026 : 0.040) }
-                GradientStop { position: 0.250; color: "transparent" }
-                GradientStop { position: 1.000; color: "transparent" }
-            }
-            opacity: 0.72 * root.dockRevealProgress
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: 1
-            radius: Math.max(4, dockShell.radius - 1)
-            antialiasing: true
-            color: "transparent"
-            border.width: 1
-            border.color: root.shellInnerRim
-        }
-
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: 16 + 13 * root.dockRevealProgress
-            anchors.rightMargin: 16 + 13 * root.dockRevealProgress
-            anchors.top: parent.top
-            height: 1
-            radius: 1
-            antialiasing: true
-            color: root.shellSpecular
-        }
-
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: 26
-            anchors.rightMargin: 26
-            anchors.bottom: parent.bottom
-            height: 1
-            radius: 1
-            antialiasing: true
-            color: root.shellLowlight
-            opacity: root.dockRevealProgress
+            cornerRadius: dockShell.radius
+            baseColor: root.shellFill
+            rimColor: root.shellRim
+            warmColor: root.theme.secondary
+            coolColor: root.theme.tertiary
+            accentColor: root.accent
+            lighting: .55 + .45 * root.dockRevealProgress
         }
 
         Rectangle {

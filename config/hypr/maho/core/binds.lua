@@ -30,7 +30,8 @@ hl.bind(
     hl.dsp.exec_cmd([[$HOME/.local/bin/maho-launcher toggle]])
 )
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd([["$HOME/.local/bin/screenshot-select-copy"]]))
-hl.bind("Print", hl.dsp.exec_cmd([["$HOME/.local/bin/screenshot-copy"]]))
+-- Bind the physical Print Screen key regardless of keysym mapping.
+hl.bind("code:107", hl.dsp.exec_cmd([["$HOME/.local/bin/screenshot-copy"]]))
 hl.bind(mainMod .. " + RETURN", hl.dsp.exec_cmd("kitty"))
 hl.bind(mainMod .. " + B", hl.dsp.exec_cmd("firefox"))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd([["$HOME/.local/bin/maho-files" run "$HOME"]]))

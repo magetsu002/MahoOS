@@ -23,6 +23,13 @@ Item {
         root.networkTab === "saved" ? root.savedNetworkRows : root.nearbyNetworks
     readonly property int networkCount: root.displayNetworks.length
     readonly property bool emptyState: networkCount === 0
+    property int settledCount: networkCount
+    readonly property int listWanted: (settledCount === 0 ? 120 : settledCount * 48 + 8)
+        + (networkTab === "nearby" ? 50 : 0)
+    readonly property int preferredBodyHeight: 131 + listWanted
+    onNetworkCountChanged: sizeDebounce.restart()
+    onNetworkTabChanged: { sizeDebounce.stop(); settledCount = networkCount }
+    Timer { id: sizeDebounce; interval: 350; onTriggered: root.settledCount = root.networkCount }
 
     readonly property color glassLow: chrome.theme.alpha(
         chrome.mix(chrome.theme.surfaceHigh, chrome.theme.background, 0.64),
@@ -45,39 +52,22 @@ Item {
 
     Column {
         anchors.fill: parent
-        spacing: 13
+        spacing: 10
 
         Rectangle {
             id: currentCard
             width: parent.width
-            height: 102
+            height: 82
             radius: 20
             antialiasing: true
             scale: currentHover.pressed && currentNetwork ? 0.997 : 1
             readonly property var currentNetwork: root.wifi.currentNetwork
-            color: root.glassRaised
-            border.width: 1
+            color: "transparent"
+            border.width: 0
             border.color: root.glassStroke
 
             Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
 
-            Rectangle {
-                anchors.fill: parent
-                radius: parent.radius
-                antialiasing: true
-                gradient: Gradient {
-                    GradientStop { position: 0; color: chrome.theme.alpha(chrome.theme.foreground, 0.040) }
-                    GradientStop {
-                        position: 0.30
-                        color: chrome.theme.alpha(currentCard.currentNetwork ? chrome.accent : chrome.theme.background, currentCard.currentNetwork ? 0.040 : 0.018)
-                    }
-                    GradientStop { position: 0.72; color: "transparent" }
-                    GradientStop {
-                        position: 1
-                        color: chrome.theme.alpha(currentCard.currentNetwork ? chrome.accent : chrome.theme.background, 0.018)
-                    }
-                }
-            }
 
             Rectangle {
                 id: currentHoverPlane
@@ -93,69 +83,21 @@ Item {
                 }
             }
 
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.leftMargin: 22
-                anchors.rightMargin: 22
-                anchors.top: parent.top
-                height: 1
-                radius: 1
-                antialiasing: true
-                color: root.glassHighlight
-            }
 
-            Rectangle {
+            MahoWifiGlyph {
                 id: currentIcon
                 anchors.left: parent.left
-                anchors.leftMargin: 16
+                anchors.leftMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
-                width: 56
-                height: 56
-                radius: 19
-                antialiasing: true
-                color: chrome.theme.alpha(
-                    chrome.mix(
-                        chrome.theme.surfaceHigh,
-                        currentCard.currentNetwork ? chrome.accent : chrome.theme.background,
-                        currentCard.currentNetwork ? 0.12 : 0.20
-                    ),
-                    0.47
-                )
-                border.width: 1
-                border.color: chrome.theme.alpha(
-                    currentCard.currentNetwork ? chrome.accent : chrome.theme.foreground,
-                    currentCard.currentNetwork ? 0.09 : 0.045
-                )
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: parent.radius
-                    antialiasing: true
-                    gradient: Gradient {
-                        GradientStop { position: 0; color: chrome.theme.alpha(chrome.theme.foreground, 0.045) }
-                        GradientStop { position: 0.58; color: "transparent" }
-                        GradientStop {
-                            position: 1
-                            color: chrome.theme.alpha(currentCard.currentNetwork ? chrome.accent : chrome.theme.background, 0.035)
-                        }
-                    }
-                }
-
-                MahoWifiGlyph {
-                    anchors.centerIn: parent
-                    width: 29
-                    height: 29
-                    disabled: !currentCard.currentNetwork
-                    glyphColor: currentCard.currentNetwork
-                        ? chrome.theme.alpha(chrome.accent, 0.92)
-                        : chrome.theme.alpha(chrome.textSecondary, 0.82)
-                }
+                width: 34
+                height: 34
+                disabled: !currentCard.currentNetwork
+                glyphColor: currentCard.currentNetwork ? chrome.accent : chrome.textSecondary
             }
 
             Column {
                 anchors.left: parent.left
-                anchors.leftMargin: 88
+                anchors.leftMargin: 60
                 anchors.right: signalGroup.left
                 anchors.rightMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
@@ -169,7 +111,7 @@ Item {
                     color: chrome.textPrimary
                     elide: Text.ElideRight
                     font.family: "Inter"
-                    font.pixelSize: 17
+                    font.pixelSize: 19
                     font.weight: Font.DemiBold
                 }
 
@@ -177,11 +119,11 @@ Item {
                     width: parent.width
                     text: currentCard.currentNetwork
                         ? (root.wifi.connectivity && root.wifi.connectivity.captivePortal
-                            ? "Connected · Sign-in required"
-                            : "Connected · " + String(currentCard.currentNetwork.quality || ""))
+                            ? "Connected, sign-in required"
+                            : "Connected, " + String(currentCard.currentNetwork.quality || ""))
                         : root.wifi.available
                             ? (root.wifi.wifiEnabled ? "Choose a network below" : "Enable Wi-Fi to scan")
-                            : "NetworkManager unavailable"
+                            : "Wi-Fi service unavailable"
                     color: currentCard.currentNetwork
                         ? chrome.theme.alpha(chrome.accent, 0.78)
                         : chrome.theme.alpha(chrome.textSecondary, 0.70)
@@ -194,9 +136,9 @@ Item {
                 Text {
                     width: parent.width
                     visible: Boolean(root.wifi.ethernet && root.wifi.ethernet.relevant)
-                    text: "Ethernet · " + String(root.wifi.ethernet.state || "Disconnected")
+                    text: "Ethernet: " + String(root.wifi.ethernet.state || "Disconnected")
                         + (root.wifi.ethernet.connected && root.wifi.ethernet.ipv4
-                            ? " · " + String(root.wifi.ethernet.ipv4) : "")
+                            ? ", " + String(root.wifi.ethernet.ipv4) : "")
                     color: root.wifi.ethernet && root.wifi.ethernet.connected
                         ? chrome.theme.alpha(chrome.accent, 0.72)
                         : chrome.theme.alpha(chrome.textSecondary, 0.52)
@@ -214,17 +156,13 @@ Item {
                 spacing: 10
                 visible: currentCard.currentNetwork !== null
 
-                Text {
+                MahoSystemGlyph {
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.verticalCenterOffset: -1
                     visible: Boolean(currentCard.currentNetwork && currentCard.currentNetwork.secured)
-                    text: ""
-                    color: chrome.theme.alpha(chrome.textSecondary, 0.74)
-                    font.family: "JetBrainsMono Nerd Font"
-                    font.pixelSize: 11
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    renderType: Text.NativeRendering
+                    glyphColor: chrome.theme.alpha(chrome.textSecondary, 0.74)
+                    symbol: "lock"
+                    width: 15
+                    height: 15
                 }
                 MahoLinkSignal {
                     anchors.verticalCenter: parent.verticalCenter
@@ -310,7 +248,7 @@ Item {
                         text: "Nearby"
                         color: root.networkTab === "nearby"
                             ? chrome.theme.alpha(chrome.textPrimary, 0.96)
-                            : chrome.theme.alpha(chrome.textSecondary, 0.62)
+                            : chrome.textSecondary
                         font.family: "Inter"
                         font.pixelSize: 11
                         font.weight: root.networkTab === "nearby" ? Font.DemiBold : Font.Medium
@@ -351,7 +289,7 @@ Item {
                         text: "Saved"
                         color: root.networkTab === "saved"
                             ? chrome.theme.alpha(chrome.textPrimary, 0.96)
-                            : chrome.theme.alpha(chrome.textSecondary, 0.62)
+                            : chrome.textSecondary
                         font.family: "Inter"
                         font.pixelSize: 11
                         font.weight: root.networkTab === "saved" ? Font.DemiBold : Font.Medium
@@ -456,41 +394,20 @@ Item {
         Rectangle {
             id: networksCard
             width: parent.width
-            height: Math.max(root.emptyState ? 176 : 144, root.height - 157)
+            height: Math.max(1, root.height - 131)
             radius: 19
             antialiasing: true
-            color: root.glassLow
-            border.width: 1
+            color: "transparent"
+            border.width: 0
             border.color: root.glassStroke
 
-            Rectangle {
-                anchors.fill: parent
-                radius: parent.radius
-                antialiasing: true
-                gradient: Gradient {
-                    GradientStop { position: 0; color: chrome.theme.alpha(chrome.theme.foreground, 0.022) }
-                    GradientStop { position: 0.58; color: "transparent" }
-                    GradientStop { position: 1; color: root.glassLowlight }
-                }
-            }
 
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.leftMargin: 22
-                anchors.rightMargin: 22
-                anchors.top: parent.top
-                height: 1
-                radius: 1
-                antialiasing: true
-                color: root.glassHighlight
-            }
 
             ListView {
                 id: networksList
                 anchors.fill: parent
                 anchors.topMargin: 4
-                anchors.bottomMargin: otherRow.visible ? 58 : 4
+                anchors.bottomMargin: otherRow.visible ? 50 : 4
                 clip: true
                 model: root.networkTab === "saved"
                     ? root.savedNetworkRows
@@ -500,7 +417,7 @@ Item {
                 delegate: Item {
                     required property var modelData
                     width: networksList.width
-                    height: 58
+                    height: 48
 
                     MahoLinkNetworkRow {
                         anchors.fill: parent
@@ -520,7 +437,7 @@ Item {
 
                     Rectangle {
                         anchors.left: parent.left
-                        anchors.leftMargin: 61
+                        anchors.leftMargin: 46
                         anchors.right: parent.right
                         anchors.rightMargin: 18
                         anchors.bottom: parent.bottom
@@ -580,7 +497,7 @@ Item {
                         text: root.networkTab === "saved"
                             ? (root.wifi.savedNetworks && root.wifi.savedNetworks.length === 0
                                 ? "No Saved Networks" : "")
-                            : !root.wifi.available ? "NetworkManager unavailable"
+                            : !root.wifi.available ? "Wi-Fi service unavailable"
                                 : !root.wifi.wifiEnabled ? "Wi-Fi is turned off"
                                 : !root.wifi.snapshotReady ? "Reading Wi-Fi…"
                                 : root.wifi.scanState === "warming" ? "Refreshing nearby networks…"
@@ -599,13 +516,13 @@ Item {
                         text: root.networkTab === "saved"
                             ? "Networks you’ve joined before will appear here."
                             : root.wifi.scanState === "warming" && root.wifi.currentNetwork
-                                ? "Your current connection is confirmed while NetworkManager refreshes nearby networks."
+                                ? "Your connection stays active while nearby networks are refreshed."
                                 : root.wifi.scanState === "warming"
-                                    ? "NetworkManager is refreshing nearby networks."
+                                    ? "Looking for nearby networks."
                                     : root.wifi.currentNetwork
                                         ? "You’re connected. Refresh to scan for nearby networks again."
                                         : "Refresh the scan or move closer to a wireless network."
-                        color: chrome.theme.alpha(chrome.textSecondary, 0.60)
+                        color: chrome.textSecondary
                         font.family: "Inter"
                         font.pixelSize: 9
                         lineHeight: 1.25
@@ -630,7 +547,7 @@ Item {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 visible: root.networkTab === "nearby"
-                height: visible ? 54 : 0
+                height: visible ? 46 : 0
 
                 Rectangle {
                     id: otherHoverPlane
@@ -646,35 +563,19 @@ Item {
                     }
                 }
 
-                Rectangle {
+                MahoSystemGlyph {
                     anchors.left: parent.left
                     anchors.leftMargin: 14
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 30
-                    height: 30
-                    radius: 11
-                    antialiasing: true
-                    color: chrome.theme.alpha(chrome.mix(chrome.theme.surfaceHigh, chrome.accent, 0.08), 0.36)
-                    border.width: 1
-                    border.color: chrome.theme.alpha(chrome.theme.foreground, 0.038)
-
-                    Text {
-                        anchors.centerIn: parent
-                        anchors.verticalCenterOffset: -1
-                        text: "+"
-                        color: chrome.theme.alpha(chrome.accent, 0.86)
-                        font.family: "Inter"
-                        font.pixelSize: 18
-                        font.weight: Font.Light
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        renderType: Text.NativeRendering
-                    }
+                    glyphColor: chrome.accent
+                    symbol: "plus"
+                    width: 19
+                    height: 19
                 }
 
                 Text {
                     anchors.left: parent.left
-                    anchors.leftMargin: 56
+                    anchors.leftMargin: 46
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Other Network…"
                     color: chrome.textPrimary
@@ -683,19 +584,14 @@ Item {
                     font.weight: Font.Medium
                 }
 
-                Text {
+                MahoSystemGlyph {
                     anchors.right: parent.right
                     anchors.rightMargin: 16
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.verticalCenterOffset: -1
-                    text: "›"
-                    color: chrome.theme.alpha(chrome.textSecondary, 0.60)
-                    font.family: "Inter"
-                    font.pixelSize: 20
-                    font.weight: Font.Light
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    renderType: Text.NativeRendering
+                    glyphColor: chrome.textSecondary
+                    symbol: "next"
+                    width: 13
+                    height: 13
                 }
 
                 MouseArea {
