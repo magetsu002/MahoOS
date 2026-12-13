@@ -178,7 +178,15 @@ I'm using MahoOS as my daily driver while developing it. That doesn't mean it's 
 
 The desktop, Guardian, updates, recovery, installer and boot-trust work are already in development. Fresh installations, hardware coverage, release verification and the remaining V1 requirements still need work.
 
-This public refresh contains the current desktop changes, not the entire installed system history. See the [roadmap](docs/ROADMAP.md) and [desktop architecture](docs/architecture/desktop-platform.md) for details and current limitations.
+The public tree contains the desktop refresh and recent Adaptive and Security maintenance changes, but it is not a byte-for-byte copy of every development build. The remaining V1 work is described in the [roadmap](docs/ROADMAP.md).
+
+## Getting involved
+
+If you want to understand how the system is put together, start with the [architecture](docs/ARCHITECTURE.md). For a specific component, the [component map](docs/COMPONENTS.md) explains where its code lives and what it owns.
+
+You can build Maho Files and run focused tests without installing MahoOS or changing your running system. The [development guide](docs/DEVELOPMENT.md) has the commands and dependencies. Please use the [contribution guide](CONTRIBUTING.md) before changing system behavior.
+
+For bugs and suggestions, open an [issue](https://github.com/magetsu002/MahoOS/issues). Security reports should follow [SECURITY.md](SECURITY.md).
 
 ## Documentation
 
