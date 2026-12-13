@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+from functools import cache
 import hashlib
 import json
 import os
@@ -48,20 +49,15 @@ def incident_id(subject_type: str, subject_id: str) -> str:
     return f"inc-{safe}-{digest}"
 
 
-def installed_versions(db_root: Path) -> dict[str, str]:
-    return {record["name"]: record["version"] for record in package_records(db_root)}
-
-
-def path_package_index(db_root: Path) -> dict[str, str]:
+def path_package_index(records: list[dict]) -> dict[str, str]:
     index: dict[str, str] = {}
-    for record in package_records(db_root):
+    for record in records:
         for path in normalized_package_paths(record):
             index.setdefault(path, record["name"])
     return index
 
 
-def package_process_map(db_root: Path, proc_root: Path, fs_root: Path, uid: int | None) -> dict[str, list[dict]]:
-    index = path_package_index(db_root)
+def package_process_map(index: dict[str, str], proc_root: Path, fs_root: Path, uid: int | None) -> dict[str, list[dict]]:
     mapped: dict[str, list[dict]] = {}
     if not proc_root.is_dir():
         return mapped
@@ -253,9 +249,10 @@ def collect_groups(
 ) -> dict[tuple[str, str], list[dict]]:
     monitor = security_state / "monitor-v2"
     groups: dict[tuple[str, str], list[dict]] = {}
-    path_index = path_package_index(db_root)
-    versions = installed_versions(db_root)
-    processes = package_process_map(db_root, proc_root, fs_root, uid)
+    records = cache(lambda: package_records(db_root))
+    path_index = cache(lambda: path_package_index(records()))
+    versions = cache(lambda: {record["name"]: record["version"] for record in records()})
+    processes = cache(lambda: package_process_map(path_index(), proc_root, fs_root, uid))
 
     current_runtime = runtime_root / "current"
     runtime_releases = runtime_root / "releases"
@@ -347,7 +344,7 @@ def collect_groups(
             if not isinstance(row, dict):
                 continue
             rel = str(row.get("relative_exe") or "")
-            package = path_index.get(rel)
+            package = path_index().get(rel)
             item = {"pid": row.get("pid"), "exe": row.get("exe"), "signals": row.get("signals") or []}
             if package:
                 mapped.setdefault(package, []).append(item)
@@ -376,7 +373,7 @@ def collect_groups(
             finding = read_json(path, {}) or {}
             package = (finding.get("package") or {}).get("name")
             affected = set((finding.get("package") or {}).get("versions") or [])
-            if not package or versions.get(package) not in affected:
+            if not package or not affected or versions().get(package) not in affected:
                 continue
             confidence = finding.get("confidence")
             if confidence == "confirmed":
@@ -393,12 +390,12 @@ def collect_groups(
                 {
                     "finding_id": finding.get("id"),
                     "severity": finding.get("severity"),
-                    "installed_version": versions.get(package),
+                    "installed_version": versions().get(package),
                     "summary": finding.get("summary"),
                 },
                 "confirmed" if confidence == "confirmed" else "corroborated",
             ))
-            rows = processes.get(str(package)) or []
+            rows = processes().get(str(package)) or []
             if rows:
                 add_signal(groups, "package", str(package), signal(
                     "affected-package-process",
@@ -419,7 +416,7 @@ def collect_groups(
         for row in network.get("exposed") or []:
             if not isinstance(row, dict):
                 continue
-            package = path_index.get(str(row.get("relative_exe") or ""))
+            package = path_index().get(str(row.get("relative_exe") or ""))
             if package:
                 mapped_network.setdefault(package, []).append(row)
             else:

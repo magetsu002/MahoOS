@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 import datetime as dt
+from functools import cache
 import gzip
 import hashlib
 import json
@@ -104,12 +106,14 @@ def first(sections: dict[str, list[str]], key: str, default=None):
     return values[0] if values else default
 
 
-def package_records(db_root: Path) -> list[dict]:
+def package_records(db_root: Path, *, require_install_script: bool = False) -> list[dict]:
     if not db_root.is_dir():
         return []
     records = []
     for desc in sorted(db_root.glob("*/desc")):
         try:
+            if require_install_script and not (desc.parent / "install").is_file():
+                continue
             sections = parse_sections(desc)
             files_path = desc.parent / "files"
             package_files = (
@@ -614,7 +618,9 @@ def _install_script_enables_unit(path: Path, unit: str) -> bool:
     return False
 
 
-def _verified_package_system_wiring(item: dict, db_root: Path, fs_root: Path) -> dict | None:
+def _verified_package_system_wiring(
+    item: dict, installed_with_scripts: Callable[[], list[dict]], fs_root: Path,
+) -> dict | None:
     """Recognize exact system-unit enablement declared by an installed package.
 
     Package ownership by itself is not enough. The link must target an intact
@@ -641,7 +647,10 @@ def _verified_package_system_wiring(item: dict, db_root: Path, fs_root: Path) ->
     if not unit_path.is_file() or unit_path.is_symlink():
         return None
 
-    for record in package_records(db_root):
+    for record in installed_with_scripts():
+        install_script = record["dir"] / "install"
+        if not _install_script_enables_unit(install_script, unit):
+            continue
         mtree = record["dir"] / "mtree"
         entry = next(((relpath, attrs) for relpath, attrs in (parse_mtree(mtree) or ()) if relpath == unit_rel), None)
         if entry is None:
@@ -655,9 +664,6 @@ def _verified_package_system_wiring(item: dict, db_root: Path, fs_root: Path) ->
             continue
         if observed != digest:
             continue
-        install_script = record["dir"] / "install"
-        if not _install_script_enables_unit(install_script, unit):
-            continue
         return {
             "owner": record["name"],
             "owner_version": record["version"],
@@ -669,16 +675,9 @@ def _verified_package_system_wiring(item: dict, db_root: Path, fs_root: Path) ->
     return None
 
 
-def _persistence_attribution(item: dict, home: Path, xdg_config: Path, db_root: Path, fs_root: Path) -> dict | None:
-    return (
-        _verified_maho_user_wiring(item, home, xdg_config)
-        or _verified_package_system_wiring(item, db_root, fs_root)
-    )
-
-
-def _annotate_persistence_change(item: dict, home: Path, xdg_config: Path, db_root: Path, fs_root: Path) -> dict:
+def _annotate_persistence_change(item: dict, attribute: Callable[[dict], dict | None]) -> dict:
     row = dict(item)
-    attribution = _persistence_attribution(row, home, xdg_config, db_root, fs_root)
+    attribution = attribute(row)
     if attribution is not None:
         row["expected"] = True
         row["attribution"] = attribution
@@ -844,10 +843,22 @@ def persistence_diff(
     before_inventory: dict, after_inventory: dict, *, home: Path, xdg_config: Path,
     db_root: Path, fs_root: Path,
 ) -> dict:
+    @cache
+    def installed_with_scripts() -> list[dict]:
+        # Reuse the package snapshot only for this diff. The next observation
+        # must verify against the current database and live unit contents.
+        return package_records(db_root, require_install_script=True)
+
+    def attribute(item: dict) -> dict | None:
+        return (
+            _verified_maho_user_wiring(item, home, xdg_config)
+            or _verified_package_system_wiring(item, installed_with_scripts, fs_root)
+        )
+
     before = {x["path"]: x for x in before_inventory["items"]}
     after = {x["path"]: x for x in after_inventory["items"]}
     added = [
-        _annotate_persistence_change(after[path], home, xdg_config, db_root, fs_root)
+        _annotate_persistence_change(after[path], attribute)
         for path in sorted(set(after) - set(before))
     ]
     removed = [before[path] for path in sorted(set(before) - set(after))]
@@ -856,7 +867,7 @@ def persistence_diff(
         if before[path] == after[path]:
             continue
         row = {"path": path, "before": before[path], "after": after[path]}
-        attribution = _persistence_attribution(after[path], home, xdg_config, db_root, fs_root)
+        attribution = attribute(after[path])
         if attribution is not None:
             row["expected"] = True
             row["attribution"] = attribution
