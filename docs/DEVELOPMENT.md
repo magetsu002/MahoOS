@@ -57,13 +57,17 @@ Do not substitute a neighboring test for the exact changed path.
 
 ## Maho Files
 
-Maho Files is a Qt 6/KIO application. A focused native build is:
+Maho Files is a Qt 6/KIO application. On Arch, the native build requires CMake, Ninja, Qt 6 Base, Qt 6 Declarative, KIO, GLib, pkgconf and D-Bus, plus a C++ compiler. See the [Files workflow](../.github/workflows/maho-files-qml.yml) for the maintained dependency list.
+
+A focused build and test run, without installing MahoOS:
 
 ```bash
-cmake -S apps/maho-files -B build/maho-files -G Ninja   -DMAHO_FILES_BUILD_TESTS=ON
-cmake --build build/maho-files
-ctest --test-dir build/maho-files --output-on-failure
+cmake -S apps/maho-files -B build/maho-files -G Ninja -DMAHO_FILES_BUILD_TESTS=ON
+cmake --build build/maho-files --parallel 2
+QT_QPA_PLATFORM=offscreen dbus-run-session -- ctest --test-dir build/maho-files --output-on-failure
 ```
+
+These tests exercise the native model and automated UI interactions. They are not a substitute for compositor, physical-device or full daily-driver validation.
 
 Its file/device operations depend on KIO/Solid; do not replace those dependencies with test-only production logic.
 

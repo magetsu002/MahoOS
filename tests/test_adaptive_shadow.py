@@ -6,12 +6,14 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "lib"))
 
 import maho_adaptive_shadow as adaptive_shadow
 from maho_adaptive_shadow import (
+    HistoryCounter,
     apply_dwell,
     current_status,
     doctor_report,
@@ -175,8 +177,15 @@ def test_shadow_history_and_leases() -> None:
         assert second["transition_count"] == 2
         assert any(lease["state"] == "VERIFIED_SHADOW" for lease in second["leases"])
 
+        leases = state / "leases.json"
+        saved = leases.stat()
         third_time = T0 + timedelta(seconds=31)
-        third = evaluate_shadow(state, now=third_time, observations=fixture(third_time))
+        assert adaptive_shadow.load_book(state)[1] is None
+        with patch.object(adaptive_shadow, "book_from_dict", wraps=adaptive_shadow.book_from_dict) as decode:
+            third = evaluate_shadow(state, now=third_time, observations=fixture(third_time))
+            decode.assert_not_called()
+        unchanged = leases.stat()
+        assert (saved.st_ino, saved.st_mtime_ns) == (unchanged.st_ino, unchanged.st_mtime_ns)
         assert third["meaningful_transition"] is False
         assert third["transition_count"] == 2
         assert len(history_rows(state, 20)) == 2
@@ -188,10 +197,40 @@ def test_shadow_history_and_leases() -> None:
         assert history_rows(state, 1)[0]["transition_number"] == 2
 
 
+def test_watch_history_counter() -> None:
+    with tempfile.TemporaryDirectory(prefix="maho-adaptive-history-") as temporary:
+        history = Path(temporary) / "history.jsonl"
+        counter = HistoryCounter()
+        assert counter.count(history) == 0
+        record = json.dumps({"schema_version": adaptive_shadow.SCHEMA_VERSION})
+        history.write_text(f"{record}\ninvalid\n")
+        assert counter.count(history) == 1
+        with patch.object(adaptive_shadow.json, "loads", wraps=json.loads) as decode:
+            assert counter.count(history) == 1
+            decode.assert_not_called()
+            with history.open("a") as stream:
+                stream.write(record[:10])
+            assert counter.count(history) == 1
+            with history.open("a") as stream:
+                stream.write(record[10:] + "\n")
+            assert counter.count(history) == 2
+            assert decode.call_count == 2
+        history.write_text(f"{record}\n")
+        assert counter.count(history) == 1
+        history.write_text("x" * len(record) + "\n")
+        assert counter.count(history) == 0
+        replacement = history.with_suffix(".new")
+        replacement.write_text(f"{record}\n{record}\n")
+        replacement.replace(history)
+        assert counter.count(history) == 2
+
+
 def test_corrupt_lease_fail_closed() -> None:
     with tempfile.TemporaryDirectory(prefix="maho-adaptive-corrupt-") as temporary:
         state = Path(temporary)
         state.mkdir(parents=True, exist_ok=True)
+        evaluate_shadow(state, now=T0, observations=fixture(T0))
+        assert adaptive_shadow.load_book(state)[1] is None
         (state / "leases.json").write_text(json.dumps({"schema_version": 1, "leases": [{"bad": True}]}))
         result = evaluate_shadow(state, now=T0, observations=fixture(T0))
         assert str(result["blocked"]).startswith("lease-state-invalid:")
@@ -289,6 +328,7 @@ def main() -> None:
     test_guardian_reliability_is_not_self_health()
     test_dwell_context()
     test_shadow_history_and_leases()
+    test_watch_history_counter()
     test_corrupt_lease_fail_closed()
     test_doctor_and_static_authority()
     test_frontend_status()

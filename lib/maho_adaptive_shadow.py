@@ -6,10 +6,12 @@ import argparse
 from collections import deque
 from dataclasses import asdict
 from datetime import datetime, timezone
+from functools import lru_cache
 import hashlib
 import json
 import os
 from pathlib import Path
+import stat
 import subprocess
 import time
 from typing import Any, Mapping, Sequence
@@ -430,20 +432,40 @@ def collect_observations(root: Path, runtime_root: Path, now: datetime) -> dict[
     atomic_json(tracker_path, tracker)
     return observations
 
-def load_book(runtime_root: Path) -> tuple[LeaseBook, str | None]:
-    path = runtime_root / "leases.json"
-    if not path.exists():
-        return LeaseBook(), None
-    raw = read_json(path)
-    if raw is None:
+@lru_cache(maxsize=1)
+def _decode_book(payload: bytes) -> tuple[LeaseBook, str | None]:
+    try:
+        raw = json.loads(payload.decode("utf-8"))
+    except (UnicodeError, json.JSONDecodeError):
+        return LeaseBook(), "lease-state-unreadable"
+    if not isinstance(raw, Mapping):
         return LeaseBook(), "lease-state-unreadable"
     try:
         return book_from_dict(raw), None
     except ValueError as exc:
         return LeaseBook(), f"lease-state-invalid:{exc}"
 
-def save_book(runtime_root: Path, book: LeaseBook) -> None:
-    atomic_json(runtime_root / "leases.json", book.as_dict())
+def load_book(runtime_root: Path) -> tuple[LeaseBook, str | None]:
+    # Reuse the decoded book only when the durable bytes are identical.
+    try:
+        payload = (runtime_root / "leases.json").read_bytes()
+    except FileNotFoundError:
+        return LeaseBook(), None
+    except OSError:
+        return LeaseBook(), "lease-state-unreadable"
+    return _decode_book(payload)
+
+def save_book(runtime_root: Path, book: LeaseBook, *, previous: LeaseBook | None = None) -> None:
+    path = runtime_root / "leases.json"
+    if book == previous:
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            pass
+        else:
+            if info.st_uid == os.getuid() and info.st_mode == (stat.S_IFREG | 0o600):
+                return
+    atomic_json(path, book.as_dict())
 
 def posture_observation(book: LeaseBook, now: datetime) -> dict[str, Any]:
     active = [lease for lease in book.leases if lease.state in {"PROPOSED", "ACTIVE_SHADOW", "VERIFIED_SHADOW", "ACTIVE_EXECUTABLE", "VERIFIED_EXECUTABLE"}]
@@ -586,27 +608,67 @@ def semantic_signature(record: Mapping[str, Any]) -> str:
     encoded = json.dumps(semantic, sort_keys=True, separators=(",", ":")).encode()
     return hashlib.sha256(encoded).hexdigest()
 
+class HistoryCounter:
+    """Reuse the complete prefix of the append-only history during a watch."""
+
+    def __init__(self) -> None:
+        self.signature: tuple[int, int, int, int, int] | None = None
+        self.offset = 0
+        self.complete_count = 0
+        self.total_count = 0
+
+    def count(self, path: Path) -> int:
+        try:
+            if not path.is_file():
+                self.signature = None
+                return 0
+            with path.open("rb") as stream:
+                stat = os.fstat(stream.fileno())
+                signature = (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+                if signature == self.signature:
+                    return self.total_count
+
+                offset = complete_count = 0
+                if self.signature and signature[:2] == self.signature[:2] and stat.st_size > self.signature[2]:
+                    offset, complete_count = self.offset, self.complete_count
+                stream.seek(offset)
+                total = complete_count
+                remaining = stat.st_size - offset
+                while remaining:
+                    line = stream.readline(remaining)
+                    if not line:
+                        break
+                    remaining -= len(line)
+                    try:
+                        value = json.loads(line.decode("utf-8"))
+                    except (json.JSONDecodeError, UnicodeDecodeError):
+                        value = None
+                    if isinstance(value, dict) and value.get("schema_version") == SCHEMA_VERSION:
+                        total += 1
+                    if line.endswith(b"\n"):
+                        offset = stat.st_size - remaining
+                        complete_count = total
+
+                final = os.fstat(stream.fileno())
+                if (final.st_size, final.st_mtime_ns, final.st_ctime_ns) == signature[2:]:
+                    self.signature = signature
+                    self.offset = offset
+                    self.complete_count = complete_count
+                    self.total_count = total
+                return total
+        except OSError:
+            self.signature = None
+            return 0
+
+
 def count_history(path: Path) -> int:
-    if not path.is_file():
-        return 0
-    count = 0
-    try:
-        with path.open(encoding="utf-8") as stream:
-            for line in stream:
-                try:
-                    value = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                if isinstance(value, Mapping) and value.get("schema_version") == SCHEMA_VERSION:
-                    count += 1
-    except OSError:
-        return 0
-    return count
+    return HistoryCounter().count(path)
 
 def evaluate_shadow(runtime_root: Path, *, now: datetime | None = None,
                     observations: Mapping[str, Any] | None = None,
                     execute_certified: bool = False, actuator_runner=None,
-                    preferences: BehaviorPreferences | None = None) -> dict[str, Any]:
+                    preferences: BehaviorPreferences | None = None,
+                    history_counter: HistoryCounter | None = None) -> dict[str, Any]:
     current = (now or utc_now()).astimezone(timezone.utc)
     root = repo_root()
     runtime_root.mkdir(parents=True, exist_ok=True)
@@ -664,7 +726,7 @@ def evaluate_shadow(runtime_root: Path, *, now: datetime | None = None,
                         for result in actuation.results if not result.ok
                     ]
                     actuation_blocker = "certified-actuator-failed:" + ",".join(failed)
-        save_book(runtime_root, updated_book)
+        save_book(runtime_root, updated_book, previous=book)
     else:
         # Corrupted durable lease state is uncertainty: observe and explain, but
         # do not create, release, or execute leases until a human repairs state.
@@ -706,7 +768,9 @@ def evaluate_shadow(runtime_root: Path, *, now: datetime | None = None,
     previous = read_json(current_path)
     previous_signature = previous.get("semantic_signature") if previous else None
     transition = signature != previous_signature
-    transition_count = count_history(history_path)
+    if history_counter is None:
+        history_counter = HistoryCounter()
+    transition_count = history_counter.count(history_path)
     if transition:
         transition_count += 1
         history_record = dict(record)
@@ -872,9 +936,10 @@ def watch(runtime_root: Path, *, interval: float = DEFAULT_INTERVAL, iterations:
     if iterations < 0:
         raise ValueError("iterations must be non-negative")
     completed = 0
+    history_counter = HistoryCounter()
     try:
         while iterations == 0 or completed < iterations:
-            status = evaluate_shadow(runtime_root, execute_certified=execute_certified)
+            status = evaluate_shadow(runtime_root, execute_certified=execute_certified, history_counter=history_counter)
             completed += 1
             if status.get("meaningful_transition"):
                 print(
